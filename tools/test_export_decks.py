@@ -317,3 +317,55 @@ def test_debates_are_validated_and_exported_without_deck() -> None:
 def test_invalid_debates_are_rejected(debates: object, message: str) -> None:
     errors = validate_debates({"debates": debates}, "test_class/l08-debate-1")
     assert any(message in error for error in errors)
+
+
+def test_expand_assignment_grade_only() -> None:
+    item = {
+        "type": "assignment",
+        "id": "midterm",
+        "title": "Midterm Grade (Lectures 1–6)",
+        "maxScore": 100,
+        "gradeOnly": True,
+    }
+    resolved, errors = expand_item(item, set(), set(), "test")
+    assert errors == []
+    assert resolved == {
+        "type": "assignment",
+        "id": "midterm",
+        "title": "Midterm Grade (Lectures 1–6)",
+        "maxScore": 100,
+        "gradeOnly": True,
+    }
+
+    # False is accepted and omitted from output
+    item_false = {"type": "assignment", "id": "hw1", "title": "HW1", "gradeOnly": False}
+    resolved_f, errors_f = expand_item(item_false, set(), set(), "test")
+    assert errors_f == []
+    assert resolved_f == {"type": "assignment", "id": "hw1", "title": "HW1"}
+
+    # Non-boolean rejected
+    resolved_bad, errors_bad = expand_item(
+        {"type": "assignment", "id": "midterm", "title": "Midterm", "gradeOnly": "yes"},
+        set(),
+        set(),
+        "test",
+    )
+    assert resolved_bad is None
+    assert any("gradeOnly must be a boolean" in e for e in errors_bad)
+
+    # gradeOnly + accept conflict rejected
+    resolved_conflict, errors_conflict = expand_item(
+        {
+            "type": "assignment",
+            "id": "midterm",
+            "title": "Midterm",
+            "gradeOnly": True,
+            "accept": ["pdf"],
+        },
+        set(),
+        set(),
+        "test",
+    )
+    assert resolved_conflict is None
+    assert any("cannot set both gradeOnly and accept" in e for e in errors_conflict)
+

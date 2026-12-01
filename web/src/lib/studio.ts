@@ -98,6 +98,17 @@ export function expandItem(
       }
       out.accept = accept as ("ipynb" | "pdf")[];
     }
+    if (item.gradeOnly !== undefined) {
+      if (typeof item.gradeOnly !== "boolean") {
+        return { item: null, error: `assignment ${item.id}: gradeOnly must be a boolean` };
+      }
+      if (item.gradeOnly) {
+        if (item.accept !== undefined) {
+          return { item: null, error: `assignment ${item.id}: cannot set both gradeOnly and accept` };
+        }
+        out.gradeOnly = true;
+      }
+    }
     return { item: out, error: null };
   }
   if (item.type !== "problem" && item.type !== "notebook") {

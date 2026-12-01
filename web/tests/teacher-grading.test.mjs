@@ -6,6 +6,9 @@ import {
   computeAssignmentCellState,
   getGradeEndpoint,
   getDownloadEndpoint,
+  hasSubmissionFile,
+  isGradeOnly,
+  isGradeOnlyLesson,
   lessonMatrixItems,
 } from "../src/lib/classes-shared.ts";
 import {
@@ -423,3 +426,73 @@ test("findAssignmentInLesson: locates assignment item in practice and homework",
   const notFound = findAssignmentInLesson(lesson, "nonexistent");
   assert.equal(notFound, null);
 });
+
+test("gradeOnly helpers and computeAssignmentCellState behave cleanly for Midterm-style grades", () => {
+  const midtermAsg = {
+    type: "assignment",
+    id: "midterm",
+    title: "Midterm Grade (Lectures 1–6)",
+    maxScore: 100,
+    gradeOnly: true,
+  };
+  const normalAsg = {
+    type: "assignment",
+    id: "intro-react-agent",
+    title: "Build a ReAct Agent",
+    maxScore: 100,
+  };
+
+  assert.equal(isGradeOnly(midtermAsg), true);
+  assert.equal(isGradeOnly(normalAsg), false);
+  assert.equal(isGradeOnly(null), false);
+
+  assert.equal(
+    isGradeOnlyLesson({
+      deck: null,
+      practice: [],
+      homework: { due: "2026-12-01T23:59", items: [midtermAsg] },
+    }),
+    true,
+  );
+  assert.equal(
+    isGradeOnlyLesson({
+      deck: "intro",
+      practice: [],
+      homework: { due: "2026-12-01T23:59", items: [midtermAsg] },
+    }),
+    false,
+  );
+  assert.equal(
+    isGradeOnlyLesson({
+      deck: null,
+      practice: [],
+      homework: { due: "2026-11-16T23:59", items: [normalAsg] },
+    }),
+    false,
+  );
+
+  assert.equal(hasSubmissionFile({ fileName: "", fileBytes: 0 }), false);
+  assert.equal(hasSubmissionFile({ fileName: "solution.ipynb", fileBytes: 1024 }), true);
+  assert.equal(hasSubmissionFile(null), false);
+
+  // Ungraded grade-only assignment is never overdue
+  const ungraded = computeAssignmentCellState({
+    assignment: midtermAsg,
+    submission: null,
+    overdue: true,
+  });
+  assert.equal(ungraded.status, "none");
+  assert.equal(ungraded.cellClass, "hw-none");
+  assert.equal(ungraded.title, "Not graded yet");
+
+  // Graded grade-only assignment displays score/maxScore
+  const graded = computeAssignmentCellState({
+    assignment: midtermAsg,
+    submission: { status: "graded", grade: 92, maxGrade: 100 },
+    overdue: true,
+  });
+  assert.equal(graded.status, "graded");
+  assert.equal(graded.label, "92/100");
+  assert.equal(graded.cellClass, "hw-full");
+});
+

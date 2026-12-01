@@ -40,6 +40,7 @@ export type LessonHomeworkTableProps = {
   due: string | null;
   attendedUserIds: string[];
   teacherEmail?: string | null;
+  showAttendance?: boolean;
 };
 
 function cellClass(done: number, total: number, overdue: boolean): string {
@@ -59,6 +60,7 @@ export function LessonHomeworkTable({
   due,
   attendedUserIds,
   teacherEmail,
+  showAttendance = true,
 }: LessonHomeworkTableProps) {
   const solvedSet = useMemo(() => new Set(solvedKeys), [solvedKeys]);
   const attendedSet = useMemo(() => new Set(attendedUserIds), [attendedUserIds]);
@@ -113,9 +115,11 @@ export function LessonHomeworkTable({
             <tr>
               <th className="hw-name">Student</th>
               <th className="hw-group">Group</th>
-              <th className="hw-att" title="Attendance on this lecture">
-                Attendance
-              </th>
+              {showAttendance && (
+                <th className="hw-att" title="Attendance on this lecture">
+                  Attendance
+                </th>
+              )}
               {items.map((item) => {
                 if (isGroup(item)) {
                   return (
@@ -139,7 +143,7 @@ export function LessonHomeworkTable({
                   return (
                     <th
                       key={`assignment:${item.id}`}
-                      title={`${item.title} (Assignment · max ${maxPts} pts)`}
+                      title={`${item.title} (${item.gradeOnly ? "Grade" : "Assignment"} · max ${maxPts} pts)`}
                     >
                       {item.title || item.id}
                     </th>
@@ -160,15 +164,17 @@ export function LessonHomeworkTable({
                 <td className="hw-group" title={m.group?.code}>
                   {m.group?.label}
                 </td>
-                <td className="hw-att-cell">
-                  <AttendanceToggle
-                    classSlug={classSlug}
-                    lessonSlug={lessonSlug}
-                    userId={m.id}
-                    initialAttended={attendedSet.has(m.id)}
-                    studentName={m.name || m.email || undefined}
-                  />
-                </td>
+                {showAttendance && (
+                  <td className="hw-att-cell">
+                    <AttendanceToggle
+                      classSlug={classSlug}
+                      lessonSlug={lessonSlug}
+                      userId={m.id}
+                      initialAttended={attendedSet.has(m.id)}
+                      studentName={m.name || m.email || undefined}
+                    />
+                  </td>
+                )}
                 {items.map((item) => {
                   if (isLink(item)) {
                     return (

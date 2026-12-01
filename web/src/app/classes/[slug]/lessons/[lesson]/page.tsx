@@ -11,6 +11,7 @@ import {
   getClassMeta,
   isAssignment,
   isDone,
+  isGradeOnlyLesson,
   solvedKeys,
   type NotebookSubmissionData,
   type SolvedKeysResult,
@@ -111,6 +112,7 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
       lessonSlug,
     });
   const hwRefs = flatten(lesson.homework?.items ?? []);
+  const gradeOnlyLesson = isGradeOnlyLesson(lesson);
   const slidesUrl = `/classes/${slug}/${lessonSlug}/present.html`;
   const hwDone = hwRefs.filter(done).length;
 
@@ -158,7 +160,7 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
 
       <ClassModeration slug={slug} access={access} />
 
-      {(hasDeck || access.isTeacher || attendance?.attended) && (
+      {(hasDeck || (access.isTeacher && !gradeOnlyLesson) || attendance?.attended) && (
         <div className="class-lesson-actions">
           {hasDeck && (
             <a className="btn subtle small" href={slidesUrl} target="_blank" rel="noopener">
@@ -168,7 +170,7 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
           {hasDeck && access.isTeacher && (
             <PresentButton classSlug={slug} lessonSlug={lessonSlug} />
           )}
-          {access.isTeacher && (
+          {access.isTeacher && !gradeOnlyLesson && (
             <Link
               className="btn subtle small"
               href={`/classes/${slug}/homework?lesson=${lessonSlug}`}
@@ -246,9 +248,11 @@ export default async function LessonPage({ params }: { params: Promise<Params> }
       {lesson.homework && lesson.homework.items.length > 0 && (
         <section className="lesson-section">
           <div className="lesson-section-head">
-            <h2>Homework</h2>
-            <span className="muted">due {formatDay(lesson.homework.due, { year: true })}</span>
-            {access.userId && (
+            <h2>{gradeOnlyLesson ? "Grades" : "Homework"}</h2>
+            {!gradeOnlyLesson && (
+              <span className="muted">due {formatDay(lesson.homework.due, { year: true })}</span>
+            )}
+            {!gradeOnlyLesson && access.userId && (
               <div className="lesson-hw-progress">
                 <ProgressBar done={hwDone} total={hwRefs.length} label={`${hwDone}/${hwRefs.length} done`} />
               </div>

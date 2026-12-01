@@ -4,6 +4,7 @@ import {
   acceptedFormats,
   contentHref,
   effectiveMaxScore,
+  isGradeOnly,
   isNotebookOnly,
   isAssignment,
   isGroup,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/classes";
 import { renderFeedbackMarkdown } from "@/lib/feedback-render";
 import { NotebookUploader } from "@/components/NotebookUploader";
+import { SubmissionFeedbackCard } from "@/components/SubmissionFeedbackCard";
 
 /* The items of a lesson — tasks, notebooks, whole topics, notebook assignments
  * and off-site links — as the lesson page lists them. A link is matched first,
@@ -75,6 +77,7 @@ function AssignmentCard({
     ? renderFeedbackMarkdown(submission.feedback)
     : null;
   const maxScore = effectiveMaxScore(assignment.maxScore, submission?.maxGrade);
+  const gradeOnly = isGradeOnly(assignment);
   const formats = acceptedFormats(assignment);
   const notebook = isNotebookOnly(formats);
 
@@ -94,7 +97,7 @@ function AssignmentCard({
           {assignment.maxScore && (
             <span className="muted notebook-card-points">{assignment.maxScore} pts</span>
           )}
-          <span className="badge tone-info">assignment</span>
+          <span className="badge tone-info">{gradeOnly ? "grade" : "assignment"}</span>
           {submissionsUnavailable ? (
             <span className="badge tone-neutral" data-testid="lesson-status-badge">
               Submissions Unavailable
@@ -106,6 +109,10 @@ function AssignmentCard({
           ) : submission ? (
             <span className="badge tone-warning" data-testid="lesson-status-badge">
               Submitted · Awaiting Review
+            </span>
+          ) : gradeOnly ? (
+            <span className="badge tone-neutral" data-testid="lesson-status-badge">
+              Not Graded
             </span>
           ) : (
             <span className="badge tone-warning" data-testid="lesson-status-badge">
@@ -137,7 +144,9 @@ function AssignmentCard({
               href={`/classes/${classSlug}/homework?lesson=${lessonSlug}`}
               className="btn subtle small"
             >
-              Review submissions in homework matrix →
+              {gradeOnly
+                ? "Review grades in homework matrix →"
+                : "Review submissions in homework matrix →"}
             </Link>
           </div>
         ) : submissionsUnavailable ? (
@@ -145,24 +154,45 @@ function AssignmentCard({
             Notebook submissions are currently unavailable on this deployment.
           </div>
         ) : isStudent && userId ? (
-          <NotebookUploader
-            classSlug={classSlug}
-            lessonSlug={lessonSlug}
-            assignmentId={assignment.id}
-            userId={userId}
-            initialSubmission={submission}
-            maxScore={assignment.maxScore}
-            renderedFeedbackHtml={renderedFeedback}
-            submissionsUnavailable={submissionsUnavailable}
-            formats={formats}
-          />
+          gradeOnly ? (
+            submission ? (
+              <SubmissionFeedbackCard
+                submission={submission}
+                maxScore={assignment.maxScore}
+                classSlug={classSlug}
+                lessonSlug={lessonSlug}
+                renderedFeedbackHtml={renderedFeedback}
+                showDownloadLink={false}
+              />
+            ) : (
+              <p className="notebook-card-note muted">Grade not posted yet.</p>
+            )
+          ) : (
+            <NotebookUploader
+              classSlug={classSlug}
+              lessonSlug={lessonSlug}
+              assignmentId={assignment.id}
+              userId={userId}
+              initialSubmission={submission}
+              maxScore={assignment.maxScore}
+              renderedFeedbackHtml={renderedFeedback}
+              submissionsUnavailable={submissionsUnavailable}
+              formats={formats}
+            />
+          )
         ) : !userId ? (
           <p className="notebook-card-note muted">
-            {notebook ? "Sign in to submit your solution notebook." : "Sign in to submit your work."}
+            {gradeOnly
+              ? "Sign in to view your grade."
+              : notebook
+                ? "Sign in to submit your solution notebook."
+                : "Sign in to submit your work."}
           </p>
         ) : (
           <p className="notebook-card-note muted">
-            Join this class with your teacher&rsquo;s group code to submit homework.
+            {gradeOnly
+              ? "Join this class with your teacher’s group code to view your grade."
+              : "Join this class with your teacher’s group code to submit homework."}
           </p>
         )}
       </div>

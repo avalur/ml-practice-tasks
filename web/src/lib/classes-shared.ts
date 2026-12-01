@@ -93,6 +93,8 @@ export type AssignmentRef = {
   maxScore?: number;
   /** What may be handed in; absent means `["ipynb"]` (see `acceptedFormats`). */
   accept?: SubmissionFormat[];
+  /** Instructor-posted grade with no student file upload (e.g., Midterm). */
+  gradeOnly?: boolean;
 };
 
 export type TrackableRef = ContentRef | AssignmentRef;
@@ -165,6 +167,35 @@ export function isLink(item: Item): item is LinkRef {
 
 export function isAssignment(item: Item): item is AssignmentRef {
   return item.type === "assignment";
+}
+
+export function isGradeOnly(item?: Item | { gradeOnly?: boolean } | null): boolean {
+  return Boolean(item && "gradeOnly" in item && item.gradeOnly === true);
+}
+
+/** True for a synthetic assessment entry (like Midterm) that has no slides,
+ * practice, debates or milestones and whose homework consists solely of
+ * instructor-posted grade-only items. */
+export function isGradeOnlyLesson(
+  lesson: Pick<Lesson, "deck" | "practice" | "homework" | "milestones" | "debates">,
+): boolean {
+  const hw = lesson.homework?.items ?? [];
+  return (
+    !lesson.deck &&
+    lesson.practice.length === 0 &&
+    !(lesson.milestones && lesson.milestones.length > 0) &&
+    !(lesson.debates && lesson.debates.length > 0) &&
+    hw.length > 0 &&
+    hw.every((i) => isAssignment(i) && isGradeOnly(i))
+  );
+}
+
+/** True when a NotebookSubmission carries an actual uploaded file (grade-only
+ * entries store an empty fileName and 0 bytes). */
+export function hasSubmissionFile(
+  submission: { fileName?: string | null; fileBytes?: number | null } | null | undefined,
+): boolean {
+  return Boolean(submission && submission.fileName && (submission.fileBytes ?? 0) > 0);
 }
 
 /** Flatten groups so counting and DB lookups only ever see real content/assignment refs. */
@@ -261,6 +292,18 @@ export function computeAssignmentCellState(params: {
       btnClass: "hw-sub-submitted",
       isGraded: false,
       isSubmitted: true,
+    };
+  }
+
+  if (isGradeOnly(assignment)) {
+    return {
+      status: "none",
+      label: "·",
+      title: "Not graded yet",
+      cellClass: "hw-none",
+      btnClass: "hw-sub-none",
+      isGraded: false,
+      isSubmitted: false,
     };
   }
 

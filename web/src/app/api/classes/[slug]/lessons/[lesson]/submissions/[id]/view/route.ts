@@ -56,7 +56,9 @@ export async function GET(_req: Request, { params }: RouteParams) {
   const { slug, lesson, id } = await params;
 
   const submission = await readableSubmission(slug, lesson, id);
-  if (!submission) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (!submission || !submission.fileUrl) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
 
   // A PDF needs no rendering: the browser's own viewer shows it, straight from
   // the Blob store. That is another origin, so whatever the file holds never

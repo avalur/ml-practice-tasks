@@ -15,6 +15,7 @@ import {
   getClasses,
   isAssignment,
   isDone,
+  isGradeOnlyLesson,
   lessonMatrixItems,
   solvedKeys,
   type SolvedKeysResult,
@@ -30,7 +31,7 @@ import { ClassTeacherNav, type TeacherTab } from "@/components/ClassTeacherNav";
 import { GradingList } from "@/components/GradingList";
 import { EmptyState, Notice, PageHeader } from "@/components/ui";
 import { AttendanceMatrix } from "./AttendanceMatrix";
-import { HomeworkMatrix } from "./HomeworkMatrix";
+import { HomeworkMatrix, type OverviewGrade } from "./HomeworkMatrix";
 
 type Params = { slug: string };
 type Search = { lesson?: string; tab?: string };
@@ -177,13 +178,14 @@ export default async function HomeworkPage({
     ) : null;
 
   if (tab === "attendance") {
+    const attendanceLessons = cls.lessons.filter((l) => !isGradeOnlyLesson(l));
     return (
       <article>
         {header}
         {noStudents ?? (
           <AttendanceMatrix
             slug={slug}
-            lessons={cls.lessons}
+            lessons={attendanceLessons}
             roster={roster}
             attended={new Set(attendances.map((a) => `${a.lessonSlug}|${a.userId}`))}
           />
@@ -194,6 +196,7 @@ export default async function HomeworkPage({
 
   // --- homework: the overview matrix, or one lesson in detail -------------
   const lessonItems = focus ? lessonMatrixItems(focus) : [];
+  const focusGradeOnly = focus ? isGradeOnlyLesson(focus) : false;
   let initialSubmissions: SubmissionModalData[] = [];
   // Query NotebookSubmission only when this lesson declares an assignment —
   // the same guard solvedKeys uses. Classes without assignments keep working
@@ -206,6 +209,31 @@ export default async function HomeworkPage({
     submissionsUnavailable ||= unavailable;
     initialSubmissions = rows.map((r) => ({ ...toSubmissionData(r), fileUrl: r.fileUrl }));
   }
+
+  const overviewGrades = new Map<string, OverviewGrade>();
+  const gradeOnlySlugs = !focus
+    ? withHomework.filter(isGradeOnlyLesson).map((l) => l.slug)
+    : [];
+  if (gradeOnlySlugs.length > 0 && !submissionsUnavailable) {
+    const { rows, unavailable } = await findNotebookSubmissions({
+      where: {
+        classId,
+        lessonSlug: { in: gradeOnlySlugs },
+        status: "graded",
+        grade: { not: null },
+      },
+    });
+    submissionsUnavailable ||= unavailable;
+    for (const r of rows) {
+      if (r.grade !== null) {
+        overviewGrades.set(`${r.userId}|${r.lessonSlug}|${r.assignmentId}`, {
+          grade: r.grade,
+          maxGrade: r.maxGrade ?? 100,
+        });
+      }
+    }
+  }
+
   const matrixItems = submissionsUnavailable
     ? lessonItems.filter((i) => !isAssignment(i))
     : lessonItems;
@@ -231,10 +259,14 @@ export default async function HomeworkPage({
                 <h2>{focus.title}</h2>
                 <p className="muted">
                   {focus.date ? formatDay(focus.date, { year: true }) : ""}
-                  {focus.homework ? ` · due ${formatDay(focus.homework.due, { year: true })}` : ""}
+                  {focus.homework && !focusGradeOnly
+                    ? ` · due ${formatDay(focus.homework.due, { year: true })}`
+                    : ""}
                 </p>
               </div>
-              <AttendanceBatchButtons classSlug={slug} lessonSlug={focus.slug} userIds={ids} />
+              {!focusGradeOnly && (
+                <AttendanceBatchButtons classSlug={slug} lessonSlug={focus.slug} userIds={ids} />
+              )}
             </div>
             <LessonHomeworkTable
               classSlug={slug}
@@ -249,6 +281,7 @@ export default async function HomeworkPage({
                 .filter((a) => a.lessonSlug === focus.slug)
                 .map((a) => a.userId)}
               teacherEmail={access.email ?? null}
+              showAttendance={!focusGradeOnly}
             />
           </>
         ) : withHomework.length === 0 ? (
@@ -264,6 +297,7 @@ export default async function HomeworkPage({
             roster={roster}
             done={done}
             submissionsUnavailable={submissionsUnavailable}
+            grades={overviewGrades}
           />
         ))}
     </article>

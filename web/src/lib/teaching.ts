@@ -7,6 +7,7 @@ import {
   getClasses,
   isAssignment,
   isDone,
+  isGradeOnly,
   isOverdue,
   myClassSlugs,
   solvedKeys,
@@ -80,7 +81,9 @@ async function homeworkRate(cls: ClassMeta, classId: string) {
   let done = 0;
   let total = 0;
   for (const l of lessons) {
-    const refs = flatten(l.homework!.items).filter((r) => !(skipAssignments && isAssignment(r)));
+    const refs = flatten(l.homework!.items).filter(
+      (r) => !isGradeOnly(r) && !(skipAssignments && isAssignment(r)),
+    );
     for (const id of ids) {
       for (const r of refs) {
         total += 1;

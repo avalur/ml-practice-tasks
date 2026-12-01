@@ -4,6 +4,7 @@ import {
   acceptedFormats,
   effectiveMaxScore,
   formatDay,
+  isGradeOnly,
   isNotebookOnly,
   myClassSlugs,
 } from "@/lib/classes";
@@ -19,6 +20,7 @@ import {
 } from "@/lib/student";
 import { JoinClassForm } from "@/components/JoinClassForm";
 import { NotebookUploader } from "@/components/NotebookUploader";
+import { SubmissionFeedbackCard } from "@/components/SubmissionFeedbackCard";
 import { Badge, EmptyState, Notice, PageHeader, Tabs } from "@/components/ui";
 
 export const metadata = { title: "Assignments — ML Practice" };
@@ -148,9 +150,10 @@ function AssignmentCard({
   unavailable: boolean;
 }) {
   const sub = a.submission;
+  const gradeOnly = isGradeOnly(a.assignment);
   const maxScore = effectiveMaxScore(a.assignment.maxScore, sub?.maxGrade);
   const state = assignmentState(a);
-  const late = state === "todo" && a.isHomework && isOverdue(dueMs(a.due));
+  const late = !gradeOnly && state === "todo" && a.isHomework && isOverdue(dueMs(a.due));
 
   return (
     <div
@@ -168,9 +171,9 @@ function AssignmentCard({
           </Link>
           <h3 className="notebook-card-title">{a.assignment.title}</h3>
           <div className="notebook-card-sub">
-            {a.isHomework ? "Homework" : "In-class practice"}
+            {gradeOnly ? "Grade" : a.isHomework ? "Homework" : "In-class practice"}
             {a.assignment.maxScore ? ` · ${a.assignment.maxScore} pts` : ""}
-            {a.isHomework && a.due ? ` · due ${formatDay(a.due, { year: true })}` : ""}
+            {!gradeOnly && a.isHomework && a.due ? ` · due ${formatDay(a.due, { year: true })}` : ""}
           </div>
         </div>
         <div className="notebook-card-badges">
@@ -185,6 +188,10 @@ function AssignmentCard({
           ) : state === "submitted" ? (
             <Badge tone="info" testId="card-status-badge">
               Submitted · awaiting review
+            </Badge>
+          ) : gradeOnly ? (
+            <Badge tone="neutral" testId="card-status-badge">
+              Not graded yet
             </Badge>
           ) : (
             <Badge tone={late ? "danger" : "warning"} testId="card-status-badge">
@@ -213,6 +220,19 @@ function AssignmentCard({
 
         {unavailable ? (
           <p className="muted">Notebook submissions are currently unavailable on this deployment.</p>
+        ) : gradeOnly ? (
+          sub ? (
+            <SubmissionFeedbackCard
+              submission={sub}
+              maxScore={a.assignment.maxScore}
+              classSlug={a.classSlug}
+              lessonSlug={a.lessonSlug}
+              renderedFeedbackHtml={sub.feedback ? renderFeedbackMarkdown(sub.feedback) : null}
+              showDownloadLink={false}
+            />
+          ) : (
+            <p className="muted">No grade posted yet.</p>
+          )
         ) : (
           <NotebookUploader
             classSlug={a.classSlug}

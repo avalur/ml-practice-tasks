@@ -688,6 +688,25 @@
           ]
         },
         {
+          "slug": "midterm",
+          "title": "Midterm",
+          "date": "2026-12-01",
+          "deck": null,
+          "practice": [],
+          "homework": {
+            "due": "2026-12-01T23:59",
+            "items": [
+              {
+                "type": "assignment",
+                "id": "midterm",
+                "title": "Midterm Grade (Lectures 1–6)",
+                "maxScore": 100,
+                "gradeOnly": true
+              }
+            ]
+          }
+        },
+        {
           "slug": "final-projects",
           "title": "Final Project: Topic Approval & Defenses",
           "date": null,

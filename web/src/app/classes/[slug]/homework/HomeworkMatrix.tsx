@@ -4,6 +4,7 @@ import {
   dueMs,
   flatten,
   isAssignment,
+  isGradeOnlyLesson,
   isOverdue,
   type Lesson,
   type TrackableRef,
@@ -16,6 +17,11 @@ type Student = {
   group: { code: string; label: string } | null;
 };
 
+export type OverviewGrade = {
+  grade: number;
+  maxGrade: number;
+};
+
 function cellClass(done: number, total: number, overdue: boolean): string {
   if (total === 0) return "hw-na";
   if (done === total) return "hw-full";
@@ -23,21 +29,25 @@ function cellClass(done: number, total: number, overdue: boolean): string {
   return "hw-part";
 }
 
-/** Students × lessons-with-homework, done/total per cell. When the submissions
- * table is missing, assignments cannot be told from "nobody handed it in", so
- * they are left out of the counts and the cell says so. */
+/** Students × lessons-with-homework, done/total per cell (or grade/maxScore for
+ * grade-only columns like Midterm). When the submissions table is missing,
+ * assignments cannot be told from "nobody handed it in", so they are left out
+ * of the counts and the cell says so. */
 export function HomeworkMatrix({
   slug,
   lessons,
   roster,
   done,
   submissionsUnavailable,
+  grades,
 }: {
   slug: string;
   lessons: Lesson[];
   roster: Student[];
   done: (userId: string, r: TrackableRef, lessonSlug: string) => boolean;
   submissionsUnavailable: boolean;
+  /** Keyed by `${userId}|${lessonSlug}|${assignmentId}` for graded assignments. */
+  grades?: Map<string, OverviewGrade>;
 }) {
   return (
     <div className="hw-scroll">
@@ -63,12 +73,11 @@ export function HomeworkMatrix({
             const cells = lessons.map((l) => {
               const all = flatten(l.homework!.items);
               const skipped = submissionsUnavailable && all.some(isAssignment);
-              const items = skipped ? all.filter((r) => !isAssignment(r)) : all;
-              const n = items.filter((r) => done(m.id, r, l.slug)).length;
-              const overdue = isOverdue(dueMs(l.homework!.due));
-              allDone += n;
-              allTotal += items.length;
               if (skipped) {
+                const items = all.filter((r) => !isAssignment(r));
+                const n = items.filter((r) => done(m.id, r, l.slug)).length;
+                allDone += n;
+                allTotal += items.length;
                 return (
                   <td
                     key={l.slug}
@@ -80,6 +89,25 @@ export function HomeworkMatrix({
                   </td>
                 );
               }
+              if (isGradeOnlyLesson(l) && all.length === 1 && isAssignment(all[0])) {
+                const asg = all[0];
+                const g = grades?.get(`${m.id}|${l.slug}|${asg.id}`);
+                const maxScore = asg.maxScore ?? g?.maxGrade ?? 100;
+                return (
+                  <td
+                    key={l.slug}
+                    className={g ? "hw-full" : "hw-none"}
+                    title={g ? `${asg.title}: ${g.grade}/${maxScore}` : `${asg.title}: not graded yet`}
+                  >
+                    {g ? `${g.grade}/${maxScore}` : "·"}
+                  </td>
+                );
+              }
+              const items = all;
+              const n = items.filter((r) => done(m.id, r, l.slug)).length;
+              const overdue = isOverdue(dueMs(l.homework!.due));
+              allDone += n;
+              allTotal += items.length;
               return (
                 <td key={l.slug} className={cellClass(n, items.length, overdue)}>
                   {n}/{items.length}

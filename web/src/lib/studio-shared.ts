@@ -28,6 +28,7 @@ export type StudioItemInput =
       templateHref?: string;
       maxScore?: number;
       accept?: ("ipynb" | "pdf")[];
+      gradeOnly?: boolean;
     };
 
 export type StudioHomeworkInput = { due: string; items: StudioItemInput[] } | null;

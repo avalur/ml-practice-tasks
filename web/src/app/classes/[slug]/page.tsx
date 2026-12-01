@@ -14,6 +14,7 @@ import {
   getClassMeta,
   isAssignment,
   isDone,
+  isGradeOnlyLesson,
   isGroup,
   isLink,
   solvedKeys,
@@ -282,17 +283,28 @@ export default async function ClassPage({ params }: { params: Promise<Params> })
                 </p>
               )}
 
-              {hwItems.length > 0 && (
-                <p className="class-lesson-line">
-                  <span className="muted">Homework:</span>{" "}
-                  <span className={`badge tone-${due?.cls ?? "neutral"}`}>
-                    {/* "0/26" is a progress bar with nothing behind it when
-                        nobody is signed in — show the size of the assignment. */}
-                    {access.userId ? `${hwDone}/${hwItems.length}` : `${hwItems.length} tasks`}
-                    {due ? ` · ${due.text}` : ""}
-                  </span>
-                </p>
-              )}
+              {hwItems.length > 0 &&
+                (isGradeOnlyLesson(lesson) ? (
+                  <p className="class-lesson-line">
+                    <span className="muted">Grade:</span>{" "}
+                    <Link href={`/classes/${slug}/lessons/${lesson.slug}`}>
+                      {hwItems.length === 1 && isAssignment(hwItems[0])
+                        ? hwItems[0].title
+                        : `${hwItems.length} grades`}
+                    </Link>{" "}
+                    <span className="badge tone-info">grade</span>
+                  </p>
+                ) : (
+                  <p className="class-lesson-line">
+                    <span className="muted">Homework:</span>{" "}
+                    <span className={`badge tone-${due?.cls ?? "neutral"}`}>
+                      {/* "0/26" is a progress bar with nothing behind it when
+                          nobody is signed in — show the size of the assignment. */}
+                      {access.userId ? `${hwDone}/${hwItems.length}` : `${hwItems.length} tasks`}
+                      {due ? ` · ${due.text}` : ""}
+                    </span>
+                  </p>
+                ))}
             </li>
           );
         })}

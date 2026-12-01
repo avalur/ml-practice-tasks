@@ -6,6 +6,7 @@ import {
   formatDate,
   getDownloadEndpoint,
   getViewEndpoint,
+  hasSubmissionFile,
   SUBMISSION_FORMATS,
   type NotebookSubmissionData,
 } from "@/lib/classes-shared";
@@ -30,6 +31,7 @@ export function SubmissionFeedbackCard({
   const isGraded = submission.status === "graded" && submission.grade !== null;
   const resolvedMax = effectiveMaxScore(maxScore, submission.maxGrade);
   const html = renderedFeedbackHtml ?? null;
+  const hasFile = hasSubmissionFile(submission);
 
   const downloadUrl =
     classSlug && lessonSlug ? getDownloadEndpoint(classSlug, lessonSlug, submission.id) : null;
@@ -61,7 +63,7 @@ export function SubmissionFeedbackCard({
         </div>
       </div>
 
-      {showDownloadLink && (
+      {showDownloadLink && hasFile && (
         <div className="notebook-file-box">
           <div className="notebook-file-details">
             <span className="notebook-file-name" title={submission.fileName}>

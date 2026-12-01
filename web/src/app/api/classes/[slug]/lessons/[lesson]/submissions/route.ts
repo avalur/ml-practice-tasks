@@ -77,6 +77,12 @@ export async function POST(req: Request, { params }: RouteParams) {
   if (!assignment) {
     return NextResponse.json({ error: "no such assignment in this lesson" }, { status: 404 });
   }
+  if (assignment.gradeOnly) {
+    return NextResponse.json(
+      { error: "this item is grade-only and does not accept file uploads" },
+      { status: 400 },
+    );
+  }
 
   const fileUrl = typeof body.fileUrl === "string" ? body.fileUrl.trim() : "";
   const configuredStoreId = getStoreIdFromToken(process.env.BLOB_READ_WRITE_TOKEN);

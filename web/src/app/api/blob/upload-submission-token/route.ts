@@ -91,6 +91,12 @@ export async function POST(req: Request) {
         if (!assignment) {
           throw new SubmissionApiError(404, "no such assignment in this lesson");
         }
+        if (assignment.gradeOnly) {
+          throw new SubmissionApiError(
+            400,
+            "this item is grade-only and does not accept file uploads",
+          );
+        }
 
         const expectedPrefix = submissionPrefix(
           payload.classSlug,

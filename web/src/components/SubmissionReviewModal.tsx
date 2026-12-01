@@ -7,6 +7,8 @@ import {
   formatExts,
   getDownloadEndpoint,
   getViewEndpoint,
+  hasSubmissionFile,
+  isGradeOnly,
   SUBMISSION_FORMATS,
   type SubmissionFormat,
 } from "@/lib/classes-shared";
@@ -42,6 +44,7 @@ export type AssignmentModalInfo = {
   title: string;
   maxScore?: number;
   accept?: SubmissionFormat[];
+  gradeOnly?: boolean;
 };
 
 interface SubmissionReviewModalProps {
@@ -196,8 +199,10 @@ export function SubmissionReviewModal({
   if (!isOpen || !student || !assignment) return null;
 
   const studentDisplayName = student.name || student.email || "Student";
+  const gradeOnly = isGradeOnly(assignment);
+  const hasFile = hasSubmissionFile(submission);
   const expectedExts = formatExts(acceptedFormats(assignment));
-  const submittedFormat = submission ? fileFormat(submission.fileName) : null;
+  const submittedFormat = submission && hasFile ? fileFormat(submission.fileName) : null;
 
   async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -349,7 +354,9 @@ export function SubmissionReviewModal({
               <span className="sub-modal-meta-label">Status</span>
               <div>
                 {!submission ? (
-                  <span className="badge tone-danger">Not Submitted</span>
+                  <span className={gradeOnly ? "badge tone-neutral" : "badge tone-danger"}>
+                    {gradeOnly ? "Not Graded" : "Not Submitted"}
+                  </span>
                 ) : submission.status === "graded" ? (
                   <span className="badge tone-success">
                     Graded ({submission.grade} / {maxGrade})
@@ -360,7 +367,7 @@ export function SubmissionReviewModal({
               </div>
             </div>
 
-            {submission && (
+            {submission && hasFile && (
               <div className="sub-modal-meta-item">
                 <span className="sub-modal-meta-label">Submitted At</span>
                 <span className="sub-modal-meta-val text-sm">
@@ -374,47 +381,55 @@ export function SubmissionReviewModal({
           {!submission ? (
             <div className="sub-modal-section">
               <p className="muted sub-modal-hint">
-                This student has not submitted {expectedExts === ".ipynb" ? "a notebook" : "a file"} for
-                this assignment yet. Once the student
-                uploads their <code>{expectedExts}</code> file, you will be able to view, download and
-                grade it here.
+                {gradeOnly ? (
+                  "No grade has been posted for this student yet."
+                ) : (
+                  <>
+                    This student has not submitted{" "}
+                    {expectedExts === ".ipynb" ? "a notebook" : "a file"} for this assignment yet.
+                    Once the student uploads their <code>{expectedExts}</code> file, you will be
+                    able to view, download and grade it here.
+                  </>
+                )}
               </p>
             </div>
           ) : (
             <>
-              {/* Download box */}
-              <div className="sub-modal-download-box">
-                <div className="sub-modal-file-info">
-                  <span className="sub-modal-file-name" title={submission.fileName}>
-                    {submission.fileName}
-                  </span>
-                  <span className="sub-modal-file-size">
-                    {formatBytes(submission.fileBytes)} ·{" "}
-                    {SUBMISSION_FORMATS[submittedFormat ?? "ipynb"].label}
-                  </span>
+              {/* Download box (only when an actual file was uploaded) */}
+              {hasFile && (
+                <div className="sub-modal-download-box">
+                  <div className="sub-modal-file-info">
+                    <span className="sub-modal-file-name" title={submission.fileName}>
+                      {submission.fileName}
+                    </span>
+                    <span className="sub-modal-file-size">
+                      {formatBytes(submission.fileBytes)} ·{" "}
+                      {SUBMISSION_FORMATS[submittedFormat ?? "ipynb"].label}
+                    </span>
+                  </div>
+                  <div className="sub-modal-file-actions">
+                    <a
+                      href={getViewEndpoint(classSlug, lessonSlug, submission.id)}
+                      className="btn small primary"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="submission-view-btn"
+                    >
+                      {submittedFormat === "pdf" ? "Open PDF ↗" : "View notebook ↗"}
+                    </a>
+                    <a
+                      href={getDownloadEndpoint(classSlug, lessonSlug, submission.id)}
+                      download={submission.fileName}
+                      className="btn small subtle"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="submission-download-btn"
+                    >
+                      Download {SUBMISSION_FORMATS[submittedFormat ?? "ipynb"].ext}
+                    </a>
+                  </div>
                 </div>
-                <div className="sub-modal-file-actions">
-                  <a
-                    href={getViewEndpoint(classSlug, lessonSlug, submission.id)}
-                    className="btn small primary"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-testid="submission-view-btn"
-                  >
-                    {submittedFormat === "pdf" ? "Open PDF ↗" : "View notebook ↗"}
-                  </a>
-                  <a
-                    href={getDownloadEndpoint(classSlug, lessonSlug, submission.id)}
-                    download={submission.fileName}
-                    className="btn small subtle"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-testid="submission-download-btn"
-                  >
-                    Download {SUBMISSION_FORMATS[submittedFormat ?? "ipynb"].ext}
-                  </a>
-                </div>
-              </div>
+              )}
 
               {/* Teacher metadata (if already graded) */}
               {submission.gradedBy && (
@@ -499,9 +514,11 @@ export function SubmissionReviewModal({
                         id="grade-feedback-input"
                         rows={5}
                         placeholder={
-                          submittedFormat === "pdf"
-                            ? "Feedback on the talk, the slides and the artifacts (Markdown supported)..."
-                            : "Provide feedback on the notebook code, plots, and analysis (Markdown supported)..."
+                          !hasFile
+                            ? "Provide grade breakdown or instructor feedback (Markdown supported)..."
+                            : submittedFormat === "pdf"
+                              ? "Feedback on the talk, the slides and the artifacts (Markdown supported)..."
+                              : "Provide feedback on the notebook code, plots, and analysis (Markdown supported)..."
                         }
                         value={feedbackInput}
                         onChange={(e) => setFeedbackInput(e.target.value)}

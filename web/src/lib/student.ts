@@ -8,6 +8,7 @@ import {
   flatten,
   isAssignment,
   isDone,
+  isGradeOnly,
   myClassSlugs,
   solvedKeys,
   visibleClasses,
@@ -129,7 +130,7 @@ export const studentHomework = cache(async function studentHomework(userId: stri
     const mine: HomeworkEntry[] = [];
     for (const lesson of meta.lessons) {
       const items = flatten(lesson.homework?.items ?? []).filter(
-        (r) => !(skipAssignments && isAssignment(r)),
+        (r) => !isGradeOnly(r) && !(skipAssignments && isAssignment(r)),
       );
       if (items.length === 0) continue;
       const done = items.filter((r) =>

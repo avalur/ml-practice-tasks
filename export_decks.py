@@ -191,6 +191,14 @@ def expand_item(item: dict, problems: set[str], notebooks: set[str],
                 return None, [f"{where}: assignment {aid!r} accept must be a non-empty list "
                               f"of distinct formats from {list(SUBMISSION_FORMATS)}, got {accept!r}"]
             res["accept"] = list(accept)
+        if "gradeOnly" in item:
+            grade_only = item["gradeOnly"]
+            if not isinstance(grade_only, bool):
+                return None, [f"{where}: assignment {aid!r} gradeOnly must be a boolean, got {grade_only!r}"]
+            if grade_only:
+                if "accept" in item:
+                    return None, [f"{where}: assignment {aid!r} cannot set both gradeOnly and accept"]
+                res["gradeOnly"] = True
         return res, []
     if kind not in ("problem", "notebook"):
         return None, [f"{where}: unknown item type {kind!r}"]

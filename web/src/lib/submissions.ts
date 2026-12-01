@@ -53,6 +53,7 @@ export type AssignmentInfo = {
   templateHref?: string;
   maxScore?: number;
   accept?: SubmissionFormat[];
+  gradeOnly?: boolean;
 };
 
 export type LessonWithAssignments = {

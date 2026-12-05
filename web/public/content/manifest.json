@@ -509,6 +509,40 @@
       "contentHash": "02cbc2ffd2dbabab1ab970e34f9dee5089f6da46a884543645af728c3562124d"
     },
     {
+      "id": "py_datastructures/min_heap",
+      "topic": "py_datastructures",
+      "slug": "min_heap",
+      "title": "Binary Min-Heap",
+      "difficulty": "easy",
+      "entry": "MinHeap",
+      "banned": {
+        "modules": [
+          "heapq",
+          "queue",
+          "bisect"
+        ],
+        "names": [
+          "sorted",
+          "sort"
+        ]
+      },
+      "statementMd": "Implement a binary min-heap class named `MinHeap` backed by a plain Python list.\n\nA binary heap is a complete binary tree stored level by level in an array: the\nroot is at index `0`, and for a node at index `i`:\n\n- parent is at `(i - 1) // 2` (for `i > 0`),\n- left child is at `2 * i + 1`,\n- right child is at `2 * i + 2`.\n\nEvery node must be less than or equal to its children (the min-heap property),\nso the smallest element is always at the root.\n\nProvide `push(item)`, `pop()`, `peek()`, `is_empty()`, and `__len__` (so\n`len(heap)` works). `push` inserts an item in O(log n) time; `pop` removes and\nreturns the smallest item in O(log n) time; `peek` returns the smallest item in\nO(1) time without removing it. Both `pop` and `peek` raise `IndexError` on an\nempty heap. Items can be any mutually comparable values (numbers, strings,\ntuples, with duplicates allowed).\n\nDo not use `heapq`, `queue`, `bisect`, `sorted`, or `list.sort`.",
+      "bundlePath": "/content/problems/py_datastructures/min_heap",
+      "pyDeps": [],
+      "webRunnable": true,
+      "hidden": false,
+      "hints": [
+        "Store the complete binary tree in a flat Python list: for index i, parent is (i - 1) // 2 and children are 2 * i + 1 and 2 * i + 2.",
+        "push(item): append to the end of the list, then sift up — swap with the parent while the node is smaller than its parent.",
+        "pop(): save index 0, move the last element into index 0 (or just pop it if only one element remained), then sift down — repeatedly swap with the smaller child while a child is smaller."
+      ],
+      "prereqs": [],
+      "next": [
+        "py_datastructures/merge_kway"
+      ],
+      "contentHash": "c5c6c0ab561140848fd8cf7e53a881c1fb648d2af7766957a3ee05918ef4df89"
+    },
+    {
       "id": "py_functional/warm_up",
       "topic": "py_functional",
       "slug": "warm_up",

@@ -211,6 +211,39 @@
       }
     },
     {
+      "slug": "l09-debate-2",
+      "title": "Debate 2. Multi-Agent Systems vs. Single Strong Agent",
+      "date": "2026-12-08",
+      "practice": [],
+      "debates": [
+        {
+          "id": "debate-2",
+          "title": "Multi-Agent Systems vs. Single Strong Agent",
+          "motion": "Multi-agent systems are the dominant future architecture for complex tasks, not unnecessary complexity.",
+          "teams": [
+            {
+              "id": "multi-agent",
+              "name": "Team 1 — For Multi-Agent Systems",
+              "members": [
+                "Svyat Suglobov",
+                "Roman Shumilov",
+                "Bogdan Iashchenko"
+              ]
+            },
+            {
+              "id": "single-agent",
+              "name": "Team 2 — For Single Agent",
+              "members": [
+                "Georgii Levtsov",
+                "Egor Lomakin",
+                "Arsenii Palamarchuk"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "slug": "final-projects",
       "title": "Final Project: Topic Approval & Defenses",
       "deck": "final_projects",

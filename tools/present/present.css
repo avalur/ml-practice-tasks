@@ -32,6 +32,73 @@ body.ink-active .ink-canvas { cursor: crosshair; }
   top: 0 !important;
 }
 
+/* ------------------------------------------------------------- slide number */
+
+/* Subtle pill in the bottom-right corner ("24/48", full slides only — no
+ * fragments — via reveal's `slideNumber: "c/t"`). Tabular numerals keep its
+ * width steady as slides advance, and the colours adapt to dark slides. */
+.reveal .slide-number {
+  right: 16px;
+  bottom: 14px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(59, 117, 158, 0.18);
+  color: #264c66;
+  box-shadow: 0 2px 10px rgba(20, 45, 70, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font: 600 13px/1 var(--r-main-font, system-ui, -apple-system, sans-serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.reveal .slide-number:hover {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.reveal .slide-number a,
+.reveal .slide-number a:hover {
+  color: inherit;
+  text-decoration: none;
+  line-height: 1;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.reveal .slide-number-delimiter {
+  opacity: 0.45;
+  margin: 0 2px;
+  font-weight: 400;
+}
+
+.reveal .slide-number-b {
+  opacity: 0.65;
+  font-weight: 500;
+}
+
+.reveal.has-dark-background .slide-number {
+  background: rgba(20, 24, 34, 0.62);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(242, 244, 248, 0.92);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.reveal.has-dark-background .slide-number:hover {
+  background: rgba(20, 24, 34, 0.82);
+}
+
+/* Lift reveal's navigation arrows above the slide-number pill so the down
+ * arrow never collides with "24/48". */
+.reveal:has(> .slide-number[style*="block"]) .controls {
+  bottom: 56px;
+}
+
+.reveal:not(.has-vertical-slides):has(> .slide-number[style*="block"]) .controls {
+  bottom: 42px;
+}
+
 /* ------------------------------------------------------------------ toolbar */
 
 .ink-bar {
@@ -153,11 +220,12 @@ body.ink-active .ink-canvas { cursor: crosshair; }
 }
 
 /* Live-reload badge (?dev=1 only) — deliberately tiny and in a corner nobody
- * projects, so an authoring session looks like the real thing. */
+ * projects, so an authoring session looks like the real thing. Bottom-left
+ * keeps it clear of the bottom-right slide number. */
 .dev-reload-badge {
   position: fixed;
-  right: 8px;
-  bottom: 6px;
+  left: 10px;
+  bottom: 8px;
   z-index: 60;
   padding: 2px 7px;
   border-radius: 999px;

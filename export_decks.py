@@ -59,6 +59,7 @@ PRESENT_FILES = ("annotate.js", "fitslides.js", "devreload.js", "present.css")
 # aspect ratio at any window size, so normalized strokes always land right.
 REVEAL_DEFAULTS = {
     "hash": True,
+    "slideNumber": "c/t",
     "width": 1280,
     "height": 720,
     "margin": 0.04,

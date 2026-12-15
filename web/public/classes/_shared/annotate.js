@@ -883,9 +883,15 @@
      * honoured, so state the intended order explicitly. */
     var slidesEl = document.querySelector(".reveal .slides");
     var bgEl = document.querySelector(".reveal .backgrounds");
-    var savedZ = { slides: slidesEl ? slidesEl.style.zIndex : "", bg: bgEl ? bgEl.style.zIndex : "" };
+    var numEl = document.querySelector(".reveal .slide-number");
+    var savedZ = {
+      slides: slidesEl ? slidesEl.style.zIndex : "",
+      bg: bgEl ? bgEl.style.zIndex : "",
+      num: numEl ? numEl.style.zIndex : ""
+    };
     if (slidesEl) slidesEl.style.zIndex = "10";
     if (bgEl) bgEl.style.zIndex = "1";
+    if (numEl) numEl.style.zIndex = "20";
 
     try {
       for (var i = 0; i < pages.length; i++) {
@@ -962,6 +968,7 @@
     } finally {
       if (slidesEl) slidesEl.style.zIndex = savedZ.slides;
       if (bgEl) bgEl.style.zIndex = savedZ.bg;
+      if (numEl) numEl.style.zIndex = savedZ.num;
       toolbar.style.visibility = "";
       Reveal.configure(restoreCfg);
       Reveal.slide(startIndices.h, startIndices.v);

@@ -20,6 +20,7 @@ export function hasPython(deck: string): boolean {
 
 const REVEAL_CONFIG = {
   hash: true,
+  slideNumber: "c/t",
   width: 1280,
   height: 720,
   margin: 0.04,

@@ -206,6 +206,24 @@ test("view mode: deck renders, no annotation layer attached", async ({ page }) =
   const slides = await page.evaluate(() => (window as any).Reveal.getSlides().length);
   expect(slides).toBeGreaterThan(5);
 
+  // Slide numbers show current/total full slides (no fragment counting) in the
+  // bottom-right corner without colliding with the navigation arrows.
+  const slideNum = page.locator(".reveal .slide-number");
+  await expect(slideNum).toBeVisible();
+  const readNum = () => slideNum.innerText().then((t) => t.replace(/\s+/g, ""));
+  expect(await readNum()).toBe(`1/${slides}`);
+  await page.evaluate(() => (window as any).Reveal.nextFragment());
+  expect(await readNum()).toBe(`1/${slides}`);
+
+  const overlap = await page.evaluate(() => {
+    const n = document.querySelector(".reveal .slide-number")!.getBoundingClientRect();
+    return [...document.querySelectorAll(".reveal .controls button.enabled")].some((b) => {
+      const r = b.getBoundingClientRect();
+      return n.left < r.right && n.right > r.left && n.top < r.bottom && n.bottom > r.top;
+    });
+  });
+  expect(overlap).toBe(false);
+
   // Without ?session= the deck must stay untouched — students browsing slides
   // should not get a pen toolbar.
   await expect(page.locator(".ink-bar")).toHaveCount(0);

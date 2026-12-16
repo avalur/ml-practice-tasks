@@ -3,6 +3,10 @@
 Working notes for Claude Code in this repo. Read this first; it encodes the
 conventions and the exact recipe for adding tasks so I don't re-derive them.
 
+`AGENTS.md` is a **byte-identical copy** of this file for other coding
+agents. Edit `CLAUDE.md`, then `cp CLAUDE.md AGENTS.md` in the same
+commit — `cmp CLAUDE.md AGENTS.md` printing nothing is the check.
+
 ## What this repo is
 
 "LeetCode for ML": many small Python ML tasks that students solve **by hand**
@@ -11,9 +15,10 @@ at https://avalur.github.io/mlcourse. Author/owner: Alexander Avdiushenko
 (`avalur`). He chats in Russian but **all repo artifacts are in English**, and
 he likes to brainstorm design tradeoffs before I build.
 
-There are now **three task families** (the sidebar groups by the `topic` prefix
+There are now **four task families** (the sidebar groups by the `topic` prefix
 before `_`, in the order `_FAMILY_ORDER` in `content_pipeline.py` lists —
-a family missing from it sorts after the listed ones):
+`py`, `numpy`, `pandas`, `agents`; a family missing from it sorts after the
+listed ones):
 - **`numpy_*`** — the original ML/numpy track.
 - **`py_*`** — Python fundamentals (binary search, comprehensions, decorators,
   generators, OOP), **re-authored** (our own solutions, English statements,
@@ -24,11 +29,18 @@ a family missing from it sorts after the listed ones):
   fixture. Where the source bundles several functions with *different*
   per-function bans (our `banned` is file-level), distill to the single by-hand
   variant.
+- **`pandas_*`** — DataFrame/Series idioms (`pandas_basics`,
+  `pandas_exploration`, `pandas_manipulation`: columns, `loc`/`iloc`, filtering,
+  groupby, merge, MultiIndex). `py_deps: ["pandas"]`; tests build small literal
+  frames (no `rng_for`) and compare (`pandas.testing`) against literal values,
+  an `iterrows()` loop or the pandas call itself — test code is trusted. Most
+  tasks ban nothing — the idiom *is* the lesson. Three ban a method name
+  (`query`, `apply`, `pivot`/`pivot_table`) where it would skip the mechanics.
 - **`agents_*`** — practice for the *Building AI Agents* club, one topic per
   lecture theme (`agents_retrieval`, `agents_training`, … — lecture 3 alone
   feeds two of them), so `py_deps` varies per task rather than per family:
-  retrieval is pure Python, the training tasks want numpy. Unlike either older
-  family these are **in-lecture** work, linked from the deck's own Practice
+  retrieval is pure Python, the training tasks want numpy. Unlike the other
+  families these are **in-lecture** work, linked from the deck's own Practice
   slide with `<a class="practice">`, which `export_decks.py` validates — so a
   renamed slug fails the class build too, and a task with no slide yet is a
   lesson that has no break in it.
@@ -45,10 +57,22 @@ a family missing from it sorts after the listed ones):
   - `meta.py` — a `META` dict: required `title`, `topic`, `difficulty`
     (easy/medium/hard), `entry`, `statement`; optional `banned`, `hints`,
     `order` (within-topic sort, default 100), `py_deps` (default `["numpy"]`;
-    `[]` for pure-Python), `hidden`, and `threads` (default `false`; enables
-    the Pyodide JSPI thread shim for tasks that use `threading`).
+    `[]` for pure-Python), `hidden`, `threads` (default `false`; enables
+    the Pyodide JSPI thread shim for tasks that use `threading`),
+    `web_runnable` (default `true`; `false` replaces the solve page's editor
+    with "run `pytest` locally", for packages Pyodide can't load), and
+    `prereqs` / `next` — lists of
+    `<topic>/<slug>` ids. The problem page shows `prereqs` as "Stuck? Try these
+    first" and `next` only once the task is solved. Neither is checked against
+    the catalogue: an id with a typo is silently dropped from the page.
 - **`tasks/<topic>/<slug>/` is generated** by `generate.py` (submission stub +
   copied test.py/meta.py + rendered README.md). Regenerate after any edit.
+- **`web/public/content/` is generated too**, by `export_web.py`: per task what
+  the in-browser Pyodide runner needs, a `meta.json`, the reference (markers
+  stripped, shown after a pass) and the top-level `manifest.json`. It is
+  committed so the Vercel build runs no Python. `generate.py` does **not** run
+  it — after touching `problems/`, run both, or CI's `export_web.py --check`
+  fails.
 - **Constraints are enforced statically** by `tools/checks.py` via `ast`.
   `banned` keys: `modules` (import roots, e.g. `scipy`, `sklearn`), `names`
   (identifiers/attrs, e.g. `cdist`, `norm` — also covers builtins like
@@ -76,15 +100,44 @@ a family missing from it sorts after the listed ones):
    seeds via `rng_for`, plus a `test_no_banned_constructs(impl_source, banned)`.
 4. In `meta.py`: fill `META`, especially `banned` for the concept being taught
    (ban the shortcut that would trivialize it).
-5. `python generate.py` to build `tasks/`.
+5. `python generate.py && python export_web.py` to build `tasks/` and the
+   site's `web/public/content/`.
 6. Verify: `pytest problems/<topic>/<slug>` (reference green) and
    `pytest tasks/<topic>/<slug>` (stub should fail with NotImplementedError).
 7. Sync DB: after commit and push, run `cd web && pnpm db:sync-problems` to sync
    new problems into the Neon/Postgres database (required for submissions to work in prod).
 
+## Notebooks (marimo)
+
+Multi-step practice that doesn't fit one function — gradient descent variants,
+backprop/MLP, transformers, interview drills — lives as **marimo** notebooks in
+`notebooks/<section>/<slug>.py`, listed (sections, order, titles, difficulty) in
+`notebooks/manifest.json`. A notebook id is `<section>/<slug>`, which is what a
+`class.json` `notebook` item names.
+
+- The student edits the code between `# --- student: begin ---` and
+  `# --- student: end ---`. A `hide_code=True` checker cell asserts on it and
+  reports back itself: `fetch("/api/notebook-progress", {notebookId, code,
+  solved})` (→ `UserNotebookProgress`) and a `mlp:notebook-solved` message on
+  the `mlp-notebooks` `BroadcastChannel`, which `NotebooksSidebar.tsx` turns
+  into a ✓. A `BroadcastChannel` because the checker runs in Pyodide's worker,
+  where `window.postMessage` doesn't reach the page. A new notebook copies that
+  cell from a sibling and changes its id.
+- `python export_notebooks.py` runs `marimo export html-wasm --mode edit` per
+  notebook into `web/public/notebooks/<section>/<slug>/notebook.html`, all
+  sharing one copy of marimo's WASM assets in `_shared/` (~27 MB, committed).
+  Markdown-only cells get `hide_code=True` automatically. The page is patched to
+  fetch the student's saved code and splice it between the markers **before**
+  marimo boots — gating the boot is what removed the race where marimo read the
+  starter before the fetch landed.
+- Needs the `marimo` CLI, which is **not** in `requirements.txt`. And unlike the
+  other generators, `--check` only checks that each export exists and points at
+  `_shared/` — an edited notebook still passes, and CI does not run it. Re-export
+  by hand after editing a notebook.
+
 ## Classes (taught courses)
 
-A third content family, for lecturing from the reveal.js decks in
+Another content family, for lecturing from the reveal.js decks in
 `~/IdeaProjects/avalur.github.io/ai_club/`. Same file-first shape as above:
 
 - **Source of truth = `classes/<class>/`.**
@@ -116,6 +169,26 @@ A third content family, for lecturing from the reveal.js decks in
     `flatten([link]).every(done)` is `[].every()` — **`true`** — and a link ticks
     itself as done unless the render branches on `isLink` first. Covered by
     "practice links open off-site and are never ticked" in `classes.spec.ts`.
+    Further lesson fields, all validated by `export_decks.py`:
+    - `deck` is **optional**. A lesson without one (a debate, the midterm) gets
+      no `present.html` — and if it once had a deck, its published dir now
+      counts as stale and is deleted on build.
+    - `milestones[]` — `{date: "YYYY-MM-DD", title, kind: "deadline"|"event",
+      tentative?}`, listed on the class and lesson pages (final-project topic
+      approval, defenses).
+    - `debates[]` — `{id, title, motion?, teams: [{id, name, members?}]}`, at
+      least two teams, ids lowercase slugs. See "Debate polls" below.
+    - An assignment with `"gradeOnly": true` is a grade the teacher posts with
+      nothing handed in — the Midterm. It cannot also set `accept`. Both upload
+      routes refuse it (400). A lesson whose only content is grade-only items
+      (`isGradeOnlyLesson()`: no deck, practice, milestones or debates) reads
+      "Grades" instead of "Homework", has no attendance, and shows its score in
+      the homework overview's column. The grade is a `NotebookSubmission` with
+      an empty `fileName` and 0 `fileBytes` (`hasSubmissionFile()` is false).
+      **Nothing on the site creates that row yet**: the grade route only
+      updates an existing submission, and the review modal shows no form
+      without one. Until a create path exists, such a grade has to be written
+      to the database directly.
   - `decks/<deck>.html` — a per-class **copy** of a deck, edited freely in
     PyCharm. It is a *fragment*: the deck's `<style>` plus `<div class="slides">`,
     no `<html>`/`<head>` — the exporter supplies the page shell.
@@ -139,11 +212,12 @@ A third content family, for lecturing from the reveal.js decks in
   it would create a second row and orphan the existing enrollments, group codes
   and lesson sessions.
 - **Only dynamic state is in Postgres**: `Class` (seeded), `ClassInvite`,
-  `ClassEnrollment`, `LessonSession`, `LessonAnnotation`, and
-  `NotebookSubmission`. Homework completion is derived from
-  `UserProblemProgress`/`UserNotebookProgress`; assignment completion comes from
-  a `NotebookSubmission` scoped by `(classId, lessonSlug)`. A submitted notebook
-  counts as done before it is graded. Focused homework views query
+  `ClassEnrollment`, `LessonSession`, `LessonAnnotation`, `LessonAttendance`,
+  `NotebookSubmission`, `DebatePoll` and `DebateVote`. Homework completion is
+  derived from `UserProblemProgress`/`UserNotebookProgress`; assignment
+  completion comes from a `NotebookSubmission` scoped by `(classId,
+  lessonSlug)`. A submitted notebook counts as done before it is graded.
+  Focused homework views query
   `NotebookSubmission` **only when the lesson declares an assignment**, so
   classes without assignments keep working on an unmigrated database. Lessons
   that do declare assignments fail visibly until the table exists — run
@@ -154,7 +228,12 @@ A third content family, for lecturing from the reveal.js decks in
   uploaded directly to private Vercel Blob storage via `@vercel/blob/client`
   (`access: 'private'`, 25 MB max),
   scoped to `classes/<class>/<lesson>/submissions/<user>/<assignment>/<filename>`.
-  A single-submission policy locks further uploads once committed. Downloads
+  One current submission per `(user, class, lesson, assignment)`: uploading
+  again **replaces** it — new row id, back to `submitted`, grade and feedback
+  cleared — while a retry of the same blob is a no-op that keeps the grade. The
+  new id is what stops a grade meant for the old file landing on the new one: a
+  grade posted to the old id fails (404, or 409 when the swap happens mid-save).
+  Downloads
   route through `GET /api/classes/<slug>/lessons/<lesson>/submissions/<id>/download`
   (10-minute presigned redirect authorized only for author and instructors).
   **View** (`…/submissions/<id>/view`, same readers via `readableSubmission()`)
@@ -223,6 +302,28 @@ A third content family, for lecturing from the reveal.js decks in
   that would erase which group they are in. The delete is one `deleteMany`
   filtered on `enrollments: { none: {} }`, so somebody joining at that exact
   moment cannot slip between the check and the delete.
+- **Attendance** is a `LessonAttendance` row per `(class, lesson, user)`, written
+  only by teachers through `POST /api/classes/<slug>/attendance` (one student,
+  or a batch via `userIds` — Mark all / Clear all) from the homework page's
+  Attendance tab. A student sees an "attended" mark on the lesson page.
+- **Debate polls.** A lesson's `debates[]` (motion, teams, rosters) stays in
+  `class.json`, so the rosters are as public as the manifest. Postgres holds
+  only the live state (`DebatePoll`: open/closed) and one `DebateVote` per
+  member per debate (`LessonDebates.tsx`, `web/src/lib/debates.ts`, routes
+  under `…/lessons/<lesson>/debates/`).
+  - Tallies go to anyone who can see the lesson — the results sit on the
+    projector. **Who voted for whom** is selected only for the class's
+    teachers and never sent to anyone else.
+  - Voting needs a signed-in **member** (code-enrolled student or teacher) and
+    an open poll (409 when closed). A vote can switch teams while the poll is
+    open. The teacher opens, closes or resets (deletes every vote).
+  - The page polls every 3 s, using the abacus rule: `readLessonDebates`
+    stamps `now` **before** its query, and a response older than the one shown
+    is dropped.
+  - Without the tables, reads show the debates as `unavailable` and writes
+    answer 503, so `pnpm db:push` comes before shipping debates. Unit tests:
+    `tests/debates.test.mjs`. The e2e (`tests/e2e/debates.spec.ts`) runs on a
+    published scratch class, so it needs an isolated database.
 
 Bringing a deck over: `python tools/import_decks.py --class <slug> --deck all`.
 It keeps `<div class="slides">` verbatim (so in-slide `<script type="py-editor">`
@@ -321,10 +422,15 @@ Setup is one env var, `BLOB_READ_WRITE_TOKEN` (see `web/.env.local.example`);
 without it the token route answers 501 and present mode says "not published"
 while still handing the teacher the file.
 
-Four non-obvious invariants:
+Non-obvious invariants:
 - reveal is initialised at a **fixed 1280×720**, not the source decks'
   `width:'100%'`. Ink is stored normalized to the slide box, so a fixed aspect
   ratio is what keeps strokes aligned across window sizes and in the PDF.
+- Slide numbers are reveal's `slideNumber: "c/t"` — whole slides, fragments not
+  counted — set in **both** places (`REVEAL_DEFAULTS` in `export_decks.py`
+  and `web/src/lib/deck-shell.ts`) and styled as a pill in `present.css`.
+  `classes.spec.ts` checks that a fragment step leaves it at `1/N` and that it
+  never overlaps reveal's arrows.
 - `fitslides.js` scales down any slide whose content overflows (118 of 341 do).
   It re-measures on a delay ladder plus `document.fonts.ready`, because the
   theme's webfonts and async KaTeX both change text metrics after `ready`.
@@ -352,7 +458,9 @@ Four non-obvious invariants:
   paints siblings in DOM order, where `.backgrounds` comes last — so every slide
   with an opaque `data-background-color` exported completely blank. The PDF still
   had the right page count, which is why `tests/e2e/classes.spec.ts` checks each
-  page for pixels and not just the count.
+  page for pixels and not just the count. `.slide-number` gets 20 for the same
+  reason, so the number lands on every PDF page; any new overlay that must show
+  in the PDF needs the same inline treatment.
 
 In-slide links to site tasks use `<a class="practice" href="/problems/…">`;
 `export_decks.py` validates every one of them (and every `class.json` id) against
@@ -767,6 +875,9 @@ Email+password sits **next to** Auth.js rather than inside it, in
 ```bash
 python generate.py            # rebuild tasks/ from problems/
 python generate.py --check    # CI: fail if tasks/ drifted from problems/
+python export_web.py          # rebuild web/public/content/ from problems/
+python export_web.py --check  # CI: fail if the site's task content drifted
+python export_notebooks.py    # re-export marimo notebooks (needs the marimo CLI; not in CI)
 python export_decks.py        # rebuild web/public/classes/ from classes/
 python export_decks.py --check # CI: fail if class decks drifted
 python export_decks.py --watch # authoring: rebuild on save (use ?dev=1 in the browser)
@@ -792,8 +903,11 @@ showing it raw reads as "nobody has confirmed their address" when Google
 confirmed most of them. The `address` column answers the real question instead:
 `oauth` (the provider vouched), `reset` (they followed a mailed link), `unproven`.
 
-CI (`.github/workflows/ci.yml`) runs the `--check` + `pytest problems` pair on
-push/PR. So: **always regenerate and run `pytest problems` before committing.**
+CI (`.github/workflows/ci.yml`) runs the four `--check`s (`generate`,
+`export_web`, `export_decks`, `build_figures`) + `pytest problems` on push/PR,
+then the node unit tests and the Playwright e2e in separate jobs. So: **always
+regenerate (`generate.py` and `export_web.py`) and run `pytest problems` before
+committing.**
 
 ## Design principles for good tasks
 
@@ -806,7 +920,9 @@ push/PR. So: **always regenerate and run `pytest problems` before committing.**
 
 ## Course topic map (candidate task areas, from avalur.github.io/mlcourse)
 
-Use as a backlog when batch-authoring. `numpy_basics` is the only one started.
+Use as a backlog when batch-authoring. Covered so far: Python, NumPy and pandas
+basics (the `py_*`, `numpy_*`, `pandas_*` tasks), plus marimo notebooks on
+gradient descent, a simple neural net, backprop/MLP and transformer attention.
 
 - Python/NumPy/Pandas basics — broadcasting, vectorization, indexing.
 - Intro ML — linear regression, train/test split, overfitting, metrics.
@@ -823,4 +939,3 @@ Use as a backlog when batch-authoring. `numpy_basics` is the only one started.
 - Generative & RL — VAE/GAN basics, Q-learning, MDPs.
 
 (See the live syllabus for the authoritative, fuller list.)
-```

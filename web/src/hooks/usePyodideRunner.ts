@@ -2,8 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CodeResult, RunResult, RunnerStatus } from "@/lib/runner";
+import { reportClientError } from "@/lib/client-errors";
 
 const TIMEOUT_MS = 15000;
+
+function lastLine(text: string): string {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  return lines[lines.length - 1] ?? text;
+}
 
 export type RunPayload = {
   files: Record<string, string>;
@@ -63,12 +69,25 @@ export function usePyodideRunner(pyDeps: string[], threads = false) {
         if (timerRef.current) clearTimeout(timerRef.current);
         setError(msg.error || "runner error");
         setStatus("error");
+        // The runner's own failure (a package that would not load, the harness), never
+        // the student's exception, which _run_code catches. Only the last line of a
+        // Python traceback goes out: the lines above it can quote the student's file.
+        reportClientError({
+          kind: "report",
+          message: lastLine(String(msg.error || "runner error")),
+          context: { component: "pyodide-runner" },
+        });
         retire(Boolean(msg.restart));
       }
     };
     w.onerror = (e) => {
       setError(e.message || "worker crashed");
       setStatus("error");
+      reportClientError({
+        kind: "report",
+        message: e.message || "worker crashed",
+        context: { component: "pyodide-runner", worker: "onerror" },
+      });
     };
     workerRef.current = w;
     w.postMessage({ type: "INIT", pyDeps: pyDepsRef.current });

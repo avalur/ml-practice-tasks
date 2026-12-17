@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { ClientErrorReporter } from "@/components/ClientErrorReporter";
 import { Providers } from "@/components/Providers";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
@@ -50,6 +51,7 @@ export default function RootLayout({
             </div>
           </footer>
         </Providers>
+        <ClientErrorReporter />
         <Analytics />
         <SpeedInsights />
       </body>

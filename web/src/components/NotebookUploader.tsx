@@ -13,6 +13,7 @@ import {
   validateNotebookFile,
   type NotebookSubmissionData,
 } from "@/lib/classes-shared";
+import { reportClientError } from "@/lib/client-errors";
 import { SubmissionFeedbackCard } from "./SubmissionFeedbackCard";
 
 export interface NotebookUploaderProps {
@@ -300,6 +301,11 @@ export function NotebookUploader({
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
+      reportClientError({
+        kind: "report",
+        message: msg,
+        context: { component: "NotebookUploader", classSlug, lessonSlug, assignmentId },
+      });
       // Refresh status after failures: a token or save error must not discard the
       // selected file or mark it as successfully submitted.
       const check = await fetchExistingSubmission().catch(() => null);

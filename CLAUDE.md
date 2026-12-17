@@ -887,6 +887,42 @@ Email+password sits **next to** Auth.js rather than inside it, in
   flow works locally and in CI with nothing configured. Prod needs
   `RESEND_API_KEY` and a verified sender domain in `MAIL_FROM`.
 
+## Monitoring: errors users see
+
+The Vercel log is the only sink. There is no Sentry and nothing is stored. Without
+a beacon, a failure in the browser leaves no trace on our side. On 2026-12-17 two
+students could not hand in their slides, and all we had was a bare 403 in the
+request log.
+
+- **Client beacon.** `ClientErrorReporter` (mounted in the root layout) reports
+  window `error` and `unhandledrejection`. `app/error.tsx` reports render errors
+  (`boundary`). A component reports a failure it caught and showed to the user
+  with `reportClientError({kind: "report", message, context})`. The uploader
+  does this, and so does the Pyodide runner for its own failures (never a
+  student's exception). Everything goes to `POST /api/client-errors`, which logs
+  one line per report at level error:
+  `[client-error] <kind>: <message> {json…}`.
+- **What a report carries.** It is cleaned server-side by `cleanClientError()`
+  in `lib/client-errors.ts`:
+  - a known kind and capped fields;
+  - the page **path** only, with no query or hash (they can carry reset tokens);
+  - control characters flattened, so one report is one log line;
+  - at most ten scalar `context` entries;
+  - the user id, which the server adds.
+  It never carries student code or file contents: the runner sends only the
+  last line of a traceback.
+- **Limits.**
+  - At most 5 reports per page load, each distinct message once.
+  - 30 per minute per IP at the route.
+  - Noise answers 204 and is not logged: extension URLs, a bare
+    `Script error.`, ResizeObserver, AbortError.
+- **Server-side refusals** worth watching log at level warn. For example,
+  `upload-submission-token <status>: <reason>` from `refuse()`.
+- Read them with `vercel logs -e production --since 24h -q 'level:error'` (or
+  `level:warn`; the values are `error`/`warn`, and `OR` queries return nothing).
+  Request logs are `vercel logs requests … -q 'httpStatus:403'`. Runtime logs
+  are kept only briefly, so a watcher has to poll at least daily.
+
 ## Commands
 
 ```bash

@@ -1288,10 +1288,55 @@ test.describe("NotebookUploader with mocked network", () => {
       await expect(card.getByTestId("feedback-content")).toHaveText(
         "Great job on the tools implementation!",
       );
-      await expect(card.getByTestId("upload-error")).toBeVisible();
+      await expect(card.getByTestId("upload-error")).toContainText("temporary token failure");
       await expect(card.getByTestId("selected-file-name")).toHaveText("solution.ipynb");
       await expect(card.getByTestId("submit-notebook-btn")).toBeVisible();
       await expect(card.getByTestId("notebook-dropzone")).toBeVisible();
+    } finally {
+      await m.dispose();
+    }
+  });
+
+  test("a refused token shows the route's reason, not Vercel Blob's generic message", async ({
+    browser,
+  }) => {
+    // `upload()` from @vercel/blob/client reported every refusal as "Failed to
+    // retrieve the client token" and dropped the body — all a refused student saw.
+    const m = await mockedStudent(browser, "t403");
+    try {
+      const page = await m.ctx.newPage();
+      const tokenBodies: Array<{ type: string; payload: { pathname: string } }> = [];
+      await page.route("**/api/blob/upload-submission-token", async (route) => {
+        tokenBodies.push(route.request().postDataJSON());
+        await route.fulfill({
+          status: 403,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "some reason only the server knows" }),
+        });
+      });
+      await page.route(m.submissionsUrl, async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ submissions: [] }),
+        });
+      });
+
+      await page.goto(`/classes/${m.fixture.slug}/lessons/${m.fixture.lessonSlug}`);
+      const card = page.getByTestId(`assignment-${ASSIGNMENT}`);
+      await card
+        .getByTestId("notebook-file-input")
+        .setInputFiles({ ...NOTEBOOK, name: "Final version..ipynb" });
+      await card.getByTestId("submit-notebook-btn").click();
+
+      const error = card.getByTestId("upload-error");
+      await expect(error).toHaveText("Upload refused: some reason only the server knows.");
+      await expect(error).not.toContainText("Vercel Blob");
+      // The same protocol `upload()` speaks, and a run of dots never reaches the path.
+      expect(tokenBodies).toHaveLength(1);
+      expect(tokenBodies[0].type).toBe("blob.generate-client-token");
+      expect(tokenBodies[0].payload.pathname).toMatch(/\/Final_version\.ipynb$/);
     } finally {
       await m.dispose();
     }

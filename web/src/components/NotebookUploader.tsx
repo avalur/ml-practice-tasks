@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { upload } from "@vercel/blob/client";
+import { put, type HandleUploadBody } from "@vercel/blob/client";
 import {
   formatBytes,
   formatExts,
@@ -30,6 +30,41 @@ export interface NotebookUploaderProps {
 }
 
 const NOTEBOOK: SubmissionFormat[] = ["ipynb"];
+
+const TOKEN_URL = "/api/blob/upload-submission-token";
+
+/** Asks our route for a client upload token, exactly as `upload()` from
+ * `@vercel/blob/client` does — but keeps the route's answer. `upload()` turns
+ * every refusal into "Vercel Blob: Failed to  retrieve the client token" and
+ * drops the body, which is all a refused student got to see. */
+async function requestUploadToken(pathname: string, clientPayload: string): Promise<string> {
+  const event: HandleUploadBody = {
+    type: "blob.generate-client-token",
+    payload: { pathname, clientPayload, multipart: false },
+  };
+  const res = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(event),
+  });
+  const data = (await res.json().catch(() => null)) as {
+    clientToken?: unknown;
+    error?: unknown;
+  } | null;
+  if (res.ok && typeof data?.clientToken === "string") {
+    return data.clientToken;
+  }
+  const reason = typeof data?.error === "string" && data.error ? data.error : null;
+  if (res.status === 401) {
+    throw new Error("You are signed out. Sign in again and retry the upload.");
+  }
+  if (!res.ok && res.status < 500 && reason) {
+    throw new Error(`Upload refused: ${reason}.`);
+  }
+  throw new Error(
+    `The upload could not start${reason ? ` (${reason})` : ""}: HTTP ${res.status}. Please try again.`,
+  );
+}
 
 /** Identity of a picked file. Re-picking the same file creates a new `File` object,
  * so object identity would force a second upload (and an orphaned blob) on retry. */
@@ -200,14 +235,13 @@ export function NotebookUploader({
         const prefix = submissionPrefix(classSlug, lessonSlug, userId, assignmentId);
         const targetPath = `${prefix}${cleanFileName}`;
 
-        const blobResult = await upload(targetPath, selectedFile, {
+        const clientToken = await requestUploadToken(
+          targetPath,
+          JSON.stringify({ classSlug, lessonSlug, assignmentId }),
+        );
+        const blobResult = await put(targetPath, selectedFile, {
           access: "private",
-          handleUploadUrl: "/api/blob/upload-submission-token",
-          clientPayload: JSON.stringify({
-            classSlug,
-            lessonSlug,
-            assignmentId,
-          }),
+          token: clientToken,
           onUploadProgress: (p) => {
             setProgress(p.percentage);
           },
@@ -282,11 +316,7 @@ export function NotebookUploader({
         setError("You do not have permission to submit homework for this class.");
         return;
       }
-      if (msg.includes("Failed to retrieve the client token")) {
-        setError("Upload failed. Please check your submission status and try again.");
-      } else {
-        setError(msg);
-      }
+      setError(msg);
     } finally {
       setUploading(false);
     }

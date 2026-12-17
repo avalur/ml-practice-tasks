@@ -425,6 +425,10 @@ export function sanitizeFileName(
   let cleaned = rawBase.replace(/[^a-zA-Z0-9._-]/g, "_");
   const ext = exts.find((e) => cleaned.toLowerCase().endsWith(e)) ?? exts[0];
   cleaned = cleaned.toLowerCase().endsWith(ext) ? cleaned.slice(0, -ext.length) + ext : cleaned + ext;
+  // A run of dots becomes one — after the extension is on, since `slides.` + `.pdf`
+  // makes one too. `Final..pdf` is an ordinary name, but a pathname holding `..`
+  // was refused as path traversal by the token route.
+  cleaned = cleaned.replace(/\.{2,}/g, ".");
   if (cleaned === ext) {
     cleaned = `submission${ext}`;
   }

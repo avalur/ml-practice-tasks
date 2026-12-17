@@ -312,3 +312,41 @@ test("an assignment that accepts PDFs takes .pdf paths and refuses notebooks; th
   assert.equal(sanitizeFileName(".pdf", undefined, pdf), "submission.pdf");
   assert.equal(sanitizeFileName("slides.pdf"), "slides.pdf.ipynb", "default stays notebook-only");
 });
+
+test("a file name with a run of dots uploads: it is collapsed, and only a `..` segment is traversal", async () => {
+  // Until 2026-12-17 `Final..pdf` came out of the client sanitizer unchanged and
+  // the token route refused the path as traversal (403), with no way to tell why.
+  const client = await import("../src/lib/classes-shared.ts");
+  const prefix = submissionPrefix("agents", "l07", "usr_1", "case-study");
+  const pdf = ["pdf"];
+  for (const [name, expected] of [
+    ["Final version..pdf", "Final_version.pdf"],
+    ["Agents vs. humans...pdf", "Agents_vs._humans.pdf"],
+    ["a..b....c.PDF", "a.b.c.pdf"],
+    ["...pdf", "submission.pdf"],
+    ["..", "submission.pdf"],
+    ["slides.", "slides.pdf"],
+  ]) {
+    const clean = client.sanitizeFileName(name, undefined, pdf);
+    assert.equal(clean, expected, `client: ${name}`);
+    assert.equal(sanitizeFileName(name, undefined, pdf), expected, `server copy agrees: ${name}`);
+    assert.deepEqual(validateSubmissionPath(`${prefix}${clean}`, prefix, pdf), { valid: true }, name);
+  }
+
+  // Dots inside a name are not traversal, even unsanitized...
+  assert.equal(validateSubmissionPath(`${prefix}Final..pdf`, prefix, pdf).valid, true);
+  // ...but a `.` / `..` / empty segment still is, with either slash.
+  for (const bad of [
+    `${prefix}../usr_2/case-study/x.pdf`,
+    `${prefix}./x.pdf`,
+    `${prefix}sub//x.pdf`,
+    `${prefix}..\\usr_2\\x.pdf`,
+    `${prefix}.\\x.pdf`,
+  ]) {
+    assert.deepEqual(
+      validateSubmissionPath(bad, prefix, pdf),
+      { valid: false, error: "path traversal detected" },
+      bad,
+    );
+  }
+});

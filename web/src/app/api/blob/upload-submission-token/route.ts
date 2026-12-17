@@ -16,6 +16,14 @@ import {
 } from "@/lib/submissions";
 import { isMissingTable } from "@/lib/notebook-submissions";
 
+/** Every refusal goes to the log with its reason and the request's context. A 4xx
+ * used to leave no trace at all, so when two students were refused on 2026-12-17
+ * the cause could only be inferred from the code. */
+function refuse(status: number, error: string, context: Record<string, unknown>) {
+  console.warn(`upload-submission-token ${status}: ${error}`, JSON.stringify(context));
+  return NextResponse.json({ error }, { status });
+}
+
 /* Mints a short-lived client upload token for an assignment's file — a notebook
  * (.ipynb), or whatever else the assignment's `accept` lists (a PDF).
  *
@@ -27,7 +35,10 @@ import { isMissingTable } from "@/lib/notebook-submissions";
  */
 export async function POST(req: Request) {
   if (crossSite(req)) {
-    return NextResponse.json({ error: "cross-site request refused" }, { status: 403 });
+    return refuse(403, "cross-site request refused", {
+      origin: req.headers.get("origin"),
+      host: req.headers.get("x-forwarded-host") ?? req.headers.get("host"),
+    });
   }
 
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
@@ -41,14 +52,17 @@ export async function POST(req: Request) {
   try {
     body = (await req.json()) as HandleUploadBody;
   } catch {
-    return NextResponse.json({ error: "expected a JSON body" }, { status: 400 });
+    return refuse(400, "expected a JSON body", {});
   }
 
+  // Filled in as the checks learn it, so a refusal can say whose upload of what.
+  const context: Record<string, unknown> = {};
   try {
     const json = await handleUpload({
       body,
       request: req,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
+        context.pathname = pathname;
         let payload: { classSlug?: string; lessonSlug?: string; assignmentId?: string };
         try {
           payload = JSON.parse(clientPayload ?? "{}");
@@ -63,7 +77,12 @@ export async function POST(req: Request) {
           );
         }
 
+        context.classSlug = payload.classSlug;
+        context.lessonSlug = payload.lessonSlug;
+        context.assignmentId = payload.assignmentId;
+
         const access = await getAccess(payload.classSlug);
+        context.userId = access.userId;
         if (!access.classRow || !access.visible) {
           throw new SubmissionApiError(404, "no such class");
         }
@@ -143,18 +162,19 @@ export async function POST(req: Request) {
     return NextResponse.json(json);
   } catch (err) {
     if (err instanceof SubmissionApiError) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
+      return refuse(err.status, err.message, context);
     }
     if (isMissingTable(err)) {
-      return NextResponse.json(
-        { error: "notebook submissions are not enabled yet (database table missing)" },
-        { status: 503 },
+      return refuse(
+        503,
+        "notebook submissions are not enabled yet (database table missing)",
+        context,
       );
     }
     if (err instanceof BlobError || (err instanceof Error && err.name === "BlobError")) {
-      return NextResponse.json({ error: err.message }, { status: 400 });
+      return refuse(400, err.message, context);
     }
-    console.error("upload-submission-token internal error:", err);
+    console.error("upload-submission-token internal error:", err, JSON.stringify(context));
     return NextResponse.json({ error: "internal server error" }, { status: 500 });
   }
 }

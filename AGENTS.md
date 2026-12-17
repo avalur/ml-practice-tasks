@@ -228,6 +228,14 @@ Another content family, for lecturing from the reveal.js decks in
   uploaded directly to private Vercel Blob storage via `@vercel/blob/client`
   (`access: 'private'`, 25 MB max),
   scoped to `classes/<class>/<lesson>/submissions/<user>/<assignment>/<filename>`.
+  `NotebookUploader` fetches the client token from
+  `/api/blob/upload-submission-token` **itself** and then `put()`s. Do not go back to
+  `upload()`: it reports every refusal as "Failed to  retrieve the client token"
+  (two spaces), drops the route's reason, and that message was all a refused
+  student saw. The route logs each refusal with its context (`refuse()`).
+  Traversal is a `..` **segment**, not a substring, and the file-name sanitizer
+  collapses runs of dots. A substring test refused `Final..pdf`, the likely
+  reason two students could not hand in a PDF.
   One current submission per `(user, class, lesson, assignment)`: uploading
   again **replaces** it — new row id, back to `submitted`, grade and feedback
   cleared — while a retry of the same blob is a no-op that keeps the grade. The

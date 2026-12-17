@@ -142,6 +142,10 @@ export function sanitizeFileName(
   let cleaned = rawBase.replace(/[^a-zA-Z0-9._-]/g, "_");
   const ext = exts.find((e) => cleaned.toLowerCase().endsWith(e)) ?? exts[0];
   cleaned = cleaned.toLowerCase().endsWith(ext) ? cleaned.slice(0, -ext.length) + ext : cleaned + ext;
+  // A run of dots becomes one — after the extension is on, since `slides.` + `.pdf`
+  // makes one too. `Final..pdf` is an ordinary name, but a pathname holding `..`
+  // was refused as path traversal by the token route.
+  cleaned = cleaned.replace(/\.{2,}/g, ".");
   if (cleaned === ext) {
     cleaned = `submission${ext}`;
   }
@@ -154,7 +158,10 @@ export function validateSubmissionPath(
   expectedPrefix: string,
   formats: readonly SubmissionFormat[] = DEFAULT_FORMATS,
 ): { valid: boolean; error?: string } {
-  if (pathname.includes("..")) {
+  // Traversal is a `.`/`..` *segment* (or an empty one). A substring test also
+  // refused names like `Final..pdf` — the likely reason two students were refused
+  // on 2026-12-17. Backslashes count as separators, to be strict.
+  if (pathname.split(/[\\/]/).some((seg) => seg === "" || seg === "." || seg === "..")) {
     return { valid: false, error: "path traversal detected" };
   }
   if (!pathname.startsWith(expectedPrefix)) {

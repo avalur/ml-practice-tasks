@@ -591,6 +591,11 @@ always wins a collision.
   and code but absent from `/classes` until an admin presses "List on
   /classes" (`Class.featuredAt`). Editing needs the live role *and* ownership
   (`editableClass()`); a revoked teacher's course keeps running, frozen.
+- **Files a studio lesson links to** but cannot hold — Colab notebooks — may
+  live in `classes/<course>/` with **no `class.json`** (`classes/ml-for-teachers/`,
+  see its README). Nothing builds from such a folder: `export_decks.py` and
+  `sync-classes.cjs` go by `classes/manifest.json`. Its paths are URLs in a
+  lesson, so moving a file breaks the lesson's link.
 - **AI builder** (`web/src/lib/ai.ts`): one OpenAI-compatible adapter.
   Platform models come from env — `GEMINI_API_KEY` first, `OPENROUTER_API_KEY`
   as fallback (`AI_GEMINI_MODEL`, `AI_OPENROUTER_MODEL` override the models) —

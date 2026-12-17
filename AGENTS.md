@@ -927,12 +927,19 @@ request log.
 
 ### The error watcher
 
-A T3 scheduled task on the VPS (`namellm-vps`) runs every 4 hours in the clone
-at `~/.t3/projects/ml-practice-tasks`. Each run is a fresh agent session in one
-shared "error watch" thread. The agent:
-1. pulls master;
+A T3 scheduled task on the VPS (`namellm-vps`) runs every 4 hours. It is
+"mlpractice error watch", in the project cloned at
+`~/.t3/projects/ml-practice-tasks`. Each run is a fresh agent session in one
+shared thread. That thread lives in its own T3 worktree, on a `t3/…` branch
+with no upstream. The agent:
+1. updates that worktree with `git fetch` and a detached checkout of
+   `origin/master` (not a pull);
 2. runs `python3 tools/watch_errors.py`;
-3. investigates only what the script calls **New**.
+3. investigates only what the script calls **New**. Known signatures that come
+   back ("Seen again") are pasted as they are, without investigation.
+
+The run's answer in that thread is the only output: there is no push
+notification.
 
 - **What the script does.** Four production queries: runtime error/warn/fatal,
   every 5xx, 4xx under `/api/`, and 404s on the site's own pages. Scanner

@@ -111,9 +111,19 @@ def export_one_raw(src: Path, out_dir: Path) -> None:
     )
 
 
+# marimo links its favicon, touch icon and PWA manifest relative to the page
+# ("./favicon.ico"). A page lives at /notebooks/<section>/<slug>/, but the files
+# are copied once to /notebooks/, so every visit asked for two missing files.
+_ICON_REFS = ("favicon.ico", "apple-touch-icon.png", "manifest.json")
+
+
 def patch_html(html: str) -> str:
-    """Replace relative ./assets/ refs with the shared absolute path."""
-    return html.replace(ASSETS_MARKER, SHARED_ASSETS)
+    """Replace relative ./assets/ refs with the shared absolute path, and point
+    the icon/manifest links at the copies in /notebooks/."""
+    html = html.replace(ASSETS_MARKER, SHARED_ASSETS)
+    for name in _ICON_REFS:
+        html = html.replace(f'href="./{name}"', f'href="/notebooks/{name}"')
+    return html
 
 
 # marimo's entry module (read out and re-added by our restore script so booting

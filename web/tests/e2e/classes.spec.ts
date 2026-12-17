@@ -215,13 +215,33 @@ test("view mode: deck renders, no annotation layer attached", async ({ page }) =
   await page.evaluate(() => (window as any).Reveal.nextFragment());
   expect(await readNum()).toBe(`1/${slides}`);
 
-  const overlap = await page.evaluate(() => {
-    const n = document.querySelector(".reveal .slide-number")!.getBoundingClientRect();
-    return [...document.querySelectorAll(".reveal .controls button.enabled")].some((b) => {
-      const r = b.getBoundingClientRect();
-      return n.left < r.right && n.right > r.left && n.top < r.bottom && n.bottom > r.top;
-    });
+  // Two things make this deterministic. It measures the visible arrow
+  // (`.controls-arrow`), not its button: reveal pads the down button with an
+  // invisible 1.4em hit area below the glyph, which sits 1px above the pill.
+  // And it measures at the peak of reveal's "highlight" bounce (`bounce-down`:
+  // +10px at 20% of a 2 s cycle, 50 times over). The padded box touched the pill
+  // for ~0.3 s of every cycle, so the old check passed or failed with timing.
+  // CI started landing in that window on 2026-12-17.
+  await page.evaluate(() => {
+    for (const b of document.querySelectorAll(".reveal .controls button")) {
+      for (const a of b.getAnimations()) {
+        a.pause();
+        a.currentTime = 400;
+      }
+    }
   });
+  const { arrows, overlap } = await page.evaluate(() => {
+    const n = document.querySelector(".reveal .slide-number")!.getBoundingClientRect();
+    const glyphs = [...document.querySelectorAll(".reveal .controls button.enabled .controls-arrow")];
+    return {
+      arrows: glyphs.length,
+      overlap: glyphs.some((a) => {
+        const r = a.getBoundingClientRect();
+        return n.left < r.right && n.right > r.left && n.top < r.bottom && n.bottom > r.top;
+      }),
+    };
+  });
+  expect(arrows, "no enabled arrow was measured").toBeGreaterThan(0);
   expect(overlap).toBe(false);
 
   // Without ?session= the deck must stay untouched — students browsing slides

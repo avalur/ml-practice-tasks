@@ -438,7 +438,11 @@ Non-obvious invariants:
   counted — set in **both** places (`REVEAL_DEFAULTS` in `export_decks.py`
   and `web/src/lib/deck-shell.ts`) and styled as a pill in `present.css`.
   `classes.spec.ts` checks that a fragment step leaves it at `1/N` and that it
-  never overlaps reveal's arrows.
+  never overlaps reveal's arrows. It measures the visible `.controls-arrow`, not
+  the button (reveal pads the down button with an invisible hit area that sits
+  1px above the pill). It measures with the arrows' `bounce-*` animation paused
+  at its +10px peak: measured at whatever moment the test reached it, the check
+  passed or failed by timing.
 - `fitslides.js` scales down any slide whose content overflows (118 of 341 do).
   It re-measures on a delay ladder plus `document.fonts.ready`, because the
   theme's webfonts and async KaTeX both change text metrics after `ready`.

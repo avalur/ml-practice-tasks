@@ -35,6 +35,19 @@ test("logged out: the class is readable, its notes and teacher tools are not", a
   await expect(page.getByRole("link", { name: "Open slides" })).toBeVisible();
   await expect(page.getByTestId("lecture-pdf")).toHaveCount(0);
 
+  // The slides URL without its present.html is a lesson URL missing /lessons/:
+  // it leads to the lesson page. A lesson the class does not have stays a 404.
+  const short = await request.get(`/classes/${CLASS}/${LESSON}`, { maxRedirects: 0 });
+  expect(short.status()).toBe(307);
+  expect(new URL(short.headers().location, "http://x").pathname).toBe(
+    `/classes/${CLASS}/lessons/${LESSON}`,
+  );
+  await page.goto(`/classes/${CLASS}/${LESSON}`);
+  await expect(page).toHaveURL(new RegExp(`/classes/${CLASS}/lessons/${LESSON}$`));
+  await expect(page.getByRole("heading", { name: /Python Refresher/ })).toBeVisible();
+  const missing = await request.get(`/classes/${CLASS}/l99-no-such-lesson`, { maxRedirects: 0 });
+  expect(missing.status()).toBe(404);
+
   // Teacher-only routes are 404, not 403: they should not even confirm existence.
   // The lecture-notes download is members-only for the same reason — it hands out
   // a signed URL into a private Blob store.
@@ -137,6 +150,10 @@ test("draft class: only its teacher sees it, and Publish puts it live", async ({
         const res = await ctx.request.get(url);
         expect(res.status(), `${who} ${url}`).toBe(404);
       }
+      // The short lesson URL must not redirect either: that would confirm the
+      // draft lesson exists.
+      const short = await ctx.request.get(`${clsUrl}/${fixture.lessonSlug}`, { maxRedirects: 0 });
+      expect(short.status(), `${who} short lesson URL`).toBe(404);
     }
 
     // Not offered in the student's own list either — that would be a dead link.

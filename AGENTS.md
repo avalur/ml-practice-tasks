@@ -364,6 +364,10 @@ Present mode lives at `/classes/<class>/<lesson>/present.html`; adding
 `?session=<id>` (the teacher's "Present" button) is what attaches the ink layer.
 Deliberately a standalone page, not a Next.js route: `reveal.css` restyles
 `html`/`body` globally and PyScript needs a real document to scan.
+The bare `/classes/<class>/<lesson>` (the slides URL minus `present.html`,
+which people kept landing on) redirects to `/classes/<class>/lessons/<lesson>`
+(`app/classes/[slug]/[lesson]/page.tsx`), but only for a lesson its page
+would show: a draft's lessons stay 404 there too.
 
 **Authoring a deck by hand** (the normal way Alexander writes slides): run
 `python export_decks.py --watch` next to `pnpm start`, edit

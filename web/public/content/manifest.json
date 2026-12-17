@@ -1562,8 +1562,100 @@
         "numpy_manipulation/pad_border",
         "numpy_manipulation/block_sum"
       ],
+      "next": [
+        "numpy_layers/max_pool2d",
+        "numpy_layers/conv2d_im2col"
+      ],
+      "contentHash": "565eaf0fff0d1d9647d54bea51f8796eaf62a7de93929f4088f5b09452c9dbaf"
+    },
+    {
+      "id": "numpy_layers/max_pool2d",
+      "topic": "numpy_layers",
+      "slug": "max_pool2d",
+      "title": "Max Pooling: Forward and Backward",
+      "difficulty": "medium",
+      "entry": "max_pool2d",
+      "banned": {
+        "modules": [
+          "scipy",
+          "sklearn",
+          "torch",
+          "skimage"
+        ],
+        "names": [
+          "sliding_window_view",
+          "as_strided"
+        ]
+      },
+      "statementMd": "Implement both passes of a **max-pooling** layer, the CNN layer that shrinks a\nfeature map by keeping only the strongest response in each window.\n\n**Forward.** `max_pool2d(x, size=2, stride=None)` takes one image with `C`\nchannels, `x` of shape `(C, H, W)`. A `size x size` window slides over each\nchannel on its own in steps of `stride`. `stride=None` means `stride = size`:\nwindows that tile the image without overlapping, so the common `2 x 2` pooling\nhalves `H` and `W`. Every output value is the largest number in its window, and\nthe output has shape `(C, H_out, W_out)`:\n\n```\nH_out = (H - size) // stride + 1      (W_out likewise)\n```\n\nRows and columns that a whole window no longer fits over are ignored. There is\nno padding.\n\n**Backward.** `max_pool2d_backward(x, grad_out, size=2, stride=None)` gets\n`grad_out = dL/d(output)`, of shape `(C, H_out, W_out)`, and returns `dL/dx`,\nof the shape of `x`. Max is a switch, not a sum: each output copied its value\nfrom one input, the window's maximum, so its whole gradient goes back to that\ninput and the rest of the window gets nothing from it. Three rules settle the\ndetails:\n\n- **Ties.** If the maximum occurs more than once in a window, the gradient goes\n  to the first occurrence in row-major order: the one `np.argmax` of the\n  flattened window picks.\n- **Overlap.** With `stride < size`, as in AlexNet's `3 x 3` pooling with\n  stride 2, one input can be the maximum of several windows. It receives the\n  **sum** of their gradients.\n- **The rest.** An input that is never a maximum, or lies in no window at all,\n  gets 0.\n\nExample: for `x = [[1, 3], [2, 0]]` (one channel) and `grad_out = [[5]]`, the\nforward pass gives `[[3]]` and the backward pass `[[0, 5], [0, 0]]`.\n\nDo not modify the inputs. Loops are fine; SciPy, PyTorch and ready-made\nsliding-window helpers are not.",
+      "bundlePath": "/content/problems/numpy_layers/max_pool2d",
+      "pyDeps": [
+        "numpy"
+      ],
+      "webRunnable": true,
+      "hidden": false,
+      "hints": [
+        "Forward: loop over output positions (i, j) as in conv2d. The window x[:, i*S : i*S + size, j*S : j*S + size] has shape (C, size, size), and .max(axis=(1, 2)) gives all C outputs for that position at once.",
+        "Backward, same loop: flatten each channel's window to (C, size*size). argmax(axis=1) is the first maximum per channel, and np.divmod(k, size) turns it back into a (row, column) inside the window.",
+        "Add, don't assign: dx[np.arange(C), i*S + r, j*S + s] += grad_out[:, i, j]. With overlapping windows one input is reached from several (i, j), and = would keep only the last of them."
+      ],
+      "prereqs": [
+        "numpy_layers/conv2d",
+        "numpy_reductions/accumulate_at"
+      ],
+      "next": [
+        "numpy_layers/conv2d_im2col"
+      ],
+      "contentHash": "888b06d0f0aed4a84792daf8617d53cbf9abd1e06cb6a1a45b433823efe6d4ba"
+    },
+    {
+      "id": "numpy_layers/conv2d_im2col",
+      "topic": "numpy_layers",
+      "slug": "conv2d_im2col",
+      "title": "Convolution as One Matrix Product (im2col)",
+      "difficulty": "hard",
+      "entry": "conv2d_im2col",
+      "banned": {
+        "modules": [
+          "scipy",
+          "sklearn",
+          "torch"
+        ],
+        "loops": true,
+        "names": [
+          "pad",
+          "convolve",
+          "correlate",
+          "convolve2d",
+          "correlate2d",
+          "fftconvolve",
+          "sliding_window_view",
+          "as_strided",
+          "vectorize",
+          "frompyfunc",
+          "apply_along_axis",
+          "map"
+        ]
+      },
+      "statementMd": "`conv2d` slides the kernels over the image in a Python loop, one output\nposition at a time. Real frameworks don't. They copy every window into one\ncolumn of a big matrix (**im2col**, \"image to columns\") and then compute the\nwhole layer as **one matrix product**, which BLAS and GPUs do far faster than\nany loop. The price is memory: each input value is copied into as many as\n`KH * KW` columns.\n\nImplement two functions with **no Python iteration at all**: no `for`/`while`\nloops and no comprehensions.\n\n**1. `im2col(x, kh, kw, stride=1, padding=0)`.** `x` has shape `(C, H, W)`.\nPad it with zeros and visit the windows exactly as `conv2d` does, at\n`H_out x W_out` positions:\n\n```\nH_out = (H + 2 * padding - kh) // stride + 1      (W_out likewise)\n```\n\nReturn a matrix of shape `(C * kh * kw, H_out * W_out)`, one window per column:\n\n- column `i * W_out + j` is the window at output position `(i, j)`, positions\n  in row-major order;\n- row `c * kh * kw + u * kw + v` holds `x_padded[c, i * stride + u, j * stride + v]`.\n\nThe row order is the order in which `reshape` flattens a `(C, kh, kw)` kernel,\nand that is what makes step 2 a single product. For a one-channel `3 x 3` image\nholding `0 … 8`, with `kh = kw = 2`, stride 1 and no padding, there are four\nwindows and `im2col` returns\n\n```\n[[0, 1, 3, 4],      u = 0, v = 0\n [1, 2, 4, 5],      u = 0, v = 1\n [3, 4, 6, 7],      u = 1, v = 0\n [4, 5, 7, 8]]      u = 1, v = 1\n```\n\n**2. `conv2d_im2col(x, w, b, stride=1, padding=0)`.** The same layer as\n`conv2d`: `w` of shape `(C_out, C_in, KH, KW)`, `b` of shape `(C_out,)`, output\nof shape `(C_out, H_out, W_out)`, kernel not flipped. Compute it as `im2col`\nfollowed by one matrix product with the kernels flattened to\n`(C_out, C_in * KH * KW)`, then add the biases and reshape.\n\nDo not modify `x`. `np.pad`, `sliding_window_view`, `as_strided` and ready-made\nconvolutions are off limits, and so are `np.vectorize`, `np.apply_along_axis`\nand `map`, which are loops in disguise.",
+      "bundlePath": "/content/problems/numpy_layers/conv2d_im2col",
+      "pyDeps": [
+        "numpy"
+      ],
+      "webRunnable": true,
+      "hidden": false,
+      "hints": [
+        "Padding needs no loop, the same as in conv2d: allocate zeros of shape (C, H + 2P, W + 2P) and assign x into the middle with one slice.",
+        "Integer-array indexing gathers many elements in one go: xp[:, R, Q], where R and Q are integer arrays that broadcast to a common shape S, returns an array of shape (C, *S) holding xp[c, R[s], Q[s]].",
+        "Take R[u, v, i, j] = i*stride + u and Q[u, v, i, j] = j*stride + v. Build them from four np.arange vectors given different None axes, so they broadcast to (kh, kw, H_out, W_out). Then xp[:, R, Q] has shape (C, kh, kw, H_out, W_out), and one reshape is im2col.",
+        "conv2d_im2col: w.reshape(C_out, -1) @ cols has shape (C_out, H_out * W_out); add b[:, None] and reshape to (C_out, H_out, W_out)."
+      ],
+      "prereqs": [
+        "numpy_layers/conv2d",
+        "numpy_basics/matrix_product"
+      ],
       "next": [],
-      "contentHash": "5c3c5adcc9a953d500000eb9352545eca82a2bfbea43d9c7405d0a22f6e7f750"
+      "contentHash": "61ca30c7e4e325b2491ecc5099bd3748b15c6ada1932210b1a931c1d7139cf60"
     },
     {
       "id": "numpy_linalg/cauchy",

@@ -38,6 +38,9 @@
     "numpy_manipulation/pad_border",
     "numpy_manipulation/block_sum"
   ],
-  "next": [],
-  "contentHash": "5c3c5adcc9a953d500000eb9352545eca82a2bfbea43d9c7405d0a22f6e7f750"
+  "next": [
+    "numpy_layers/max_pool2d",
+    "numpy_layers/conv2d_im2col"
+  ],
+  "contentHash": "565eaf0fff0d1d9647d54bea51f8796eaf62a7de93929f4088f5b09452c9dbaf"
 }

@@ -21,6 +21,7 @@ META = {
         ],
     },
     "prereqs": ["numpy_manipulation/pad_border", "numpy_manipulation/block_sum"],
+    "next": ["numpy_layers/max_pool2d", "numpy_layers/conv2d_im2col"],
     "hints": [
         "Pad first, the way Zero Border does: allocate zeros of shape "
         "(C_in, H + 2P, W + 2P) and drop x into the middle with slicing.",

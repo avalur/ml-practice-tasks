@@ -6,6 +6,7 @@
     "numpy_basics",
     "numpy_combine",
     "numpy_indexing",
+    "numpy_layers",
     "numpy_linalg",
     "numpy_manipulation",
     "numpy_reductions",
@@ -1520,6 +1521,49 @@
       "prereqs": [],
       "next": [],
       "contentHash": "aeaa00b8d46f59506277fa4b8010b3645f27696e02aa2341b02bb6578a44f3ae"
+    },
+    {
+      "id": "numpy_layers/conv2d",
+      "topic": "numpy_layers",
+      "slug": "conv2d",
+      "title": "2D Convolution Layer",
+      "difficulty": "medium",
+      "entry": "conv2d",
+      "banned": {
+        "modules": [
+          "scipy",
+          "sklearn",
+          "torch"
+        ],
+        "names": [
+          "pad",
+          "convolve",
+          "correlate",
+          "convolve2d",
+          "correlate2d",
+          "fftconvolve",
+          "sliding_window_view",
+          "as_strided"
+        ]
+      },
+      "statementMd": "Implement `conv2d(x, w, b, stride=1, padding=0)` — the forward pass of a\nconvolution layer, the building block of a CNN.\n\nThe input is one image with several channels, `x` of shape `(C_in, H, W)`\n(an RGB picture has `C_in = 3`). The layer has `C_out` kernels,\n`w` of shape `(C_out, C_in, KH, KW)`, and one bias per kernel, `b` of shape\n`(C_out,)`. A kernel always spans **all** input channels: a `3 x 3` kernel on an\nRGB image really has `3 x 3 x 3` weights.\n\n1. **Padding.** Surround the image with `padding` rows and columns of zeros on\n   every side of `H` and `W` (never around the channels).\n2. **Sliding.** Move each kernel over the padded image in steps of `stride`.\n   At every position the output is the sum of element-wise products of the\n   kernel and the `(C_in, KH, KW)` window under it, plus that kernel's bias.\n\nThe result has shape `(C_out, H_out, W_out)`:\n\n```\nH_out = (H + 2 * padding - KH) // stride + 1      (W_out likewise)\n```\n\nThe `//` matters: when the stride does not divide evenly, the last window that\nwould stick out past the edge is simply not used. For a `28 x 28` input, a\n`3 x 3` filter, stride 1 and no padding that is `26 x 26`.\n\nOne trap: deep learning's \"convolution\" does **not** flip the kernel (strictly,\nit is cross-correlation). Output `(o, i, j)` is\n\n```\nb[o] + sum over c, u, v of  w[o, c, u, v] * x_padded[c, i * stride + u, j * stride + v]\n```\n\nDo not modify `x`. Loops are fine here; `np.pad`, SciPy and every ready-made\nconvolution or sliding-window helper are not.",
+      "bundlePath": "/content/problems/numpy_layers/conv2d",
+      "pyDeps": [
+        "numpy"
+      ],
+      "webRunnable": true,
+      "hidden": false,
+      "hints": [
+        "Pad first, the way Zero Border does: allocate zeros of shape (C_in, H + 2P, W + 2P) and drop x into the middle with slicing.",
+        "Loop over output positions (i, j) only. The window xp[:, i*S : i*S + KH, j*S : j*S + KW] has shape (C_in, KH, KW), and w * window broadcasts to (C_out, C_in, KH, KW): sum over the last three axes and you have all C_out outputs for that position at once.",
+        "Add the bias at the end with broadcasting: b[:, None, None]."
+      ],
+      "prereqs": [
+        "numpy_manipulation/pad_border",
+        "numpy_manipulation/block_sum"
+      ],
+      "next": [],
+      "contentHash": "5c3c5adcc9a953d500000eb9352545eca82a2bfbea43d9c7405d0a22f6e7f750"
     },
     {
       "id": "numpy_linalg/cauchy",

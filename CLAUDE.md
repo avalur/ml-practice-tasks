@@ -1027,6 +1027,10 @@ committing.**
 Use as a backlog when batch-authoring. Covered so far: Python, NumPy and pandas
 basics (the `py_*`, `numpy_*`, `pandas_*` tasks), plus marimo notebooks on
 gradient descent, a simple neural net, backprop/MLP and transformer attention.
+`numpy_layers` holds layers written by hand. It has one task so far,
+`conv2d` (padding, stride, no kernel flip), which is linked from the CNN
+lecture. Max-pooling and a vectorized im2col variant are the natural next
+tasks there.
 
 - Python/NumPy/Pandas basics — broadcasting, vectorization, indexing.
 - Intro ML — linear regression, train/test split, overfitting, metrics.

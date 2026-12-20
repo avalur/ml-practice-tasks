@@ -117,6 +117,22 @@ def export_one_raw(src: Path, out_dir: Path) -> None:
 _ICON_REFS = ("favicon.ico", "apple-touch-icon.png", "manifest.json")
 
 
+# marimo copies the page's stylesheets into its widgets' shadow roots as
+# constructed sheets (copyStyles), and there a relative url(./font.woff2)
+# resolves against the page, /notebooks/<section>/<slug>/, where no fonts are.
+# Absolute URLs resolve the same from the <link> and from the copy.
+_CSS_REL_URL = _re.compile(r"url\((['\"]?)\./")
+
+
+def patch_shared_css(shared_dir: Path) -> None:
+    """Make relative url(./…) refs in the shared CSS absolute."""
+    for css in shared_dir.glob("*.css"):
+        text = css.read_text(encoding="utf-8")
+        fixed = _CSS_REL_URL.sub(lambda m: f"url({m.group(1)}{SHARED_ASSETS}", text)
+        if fixed != text:
+            css.write_text(fixed, encoding="utf-8")
+
+
 def patch_html(html: str) -> str:
     """Replace relative ./assets/ refs with the shared absolute path, and point
     the icon/manifest links at the copies in /notebooks/."""
@@ -228,6 +244,7 @@ def export_notebook(src: Path, out_html: Path, shared_dir: Path) -> None:
             if new_files != old_files:
                 shutil.rmtree(shared_dir)
                 shutil.copytree(tmp_assets, shared_dir)
+        patch_shared_css(shared_dir)
 
         # Patch asset paths, inject the code-restore script, write index.html
         raw_html = (tmp_path / "index.html").read_text(encoding="utf-8")
@@ -278,6 +295,10 @@ def check() -> int:
 
     if not SHARED.exists():
         errors.append(f"missing shared assets: {SHARED.relative_to(ROOT)}")
+    else:
+        for css in SHARED.glob("*.css"):
+            if _CSS_REL_URL.search(css.read_text(encoding="utf-8")):
+                errors.append(f"relative url(./…) in {css.relative_to(ROOT)}")
 
     for sec, slug, src, html in iter_notebooks(manifest):
         if not html.exists():

@@ -35,7 +35,7 @@ def _(mo):
 @app.cell
 def _(np):
     """Working attention_head — provided as scaffold for multi-head notebook."""
-    def _scaffold_attention_head(x, Wq, Wk, Wv):
+    def attention_head(x, Wq, Wk, Wv):
         B, T, _ = x.shape
         head_size = Wq.shape[1]
         Q = x @ Wq; K = x @ Wk; V = x @ Wv
@@ -45,17 +45,17 @@ def _(np):
         scores -= scores.max(axis=-1, keepdims=True)
         w = np.exp(scores); w /= w.sum(axis=-1, keepdims=True)
         return w @ V
-    return (_scaffold_attention_head,)
+    return (attention_head,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mo):
     mo.md("## Task — implement `multi_head_attention`")
     return
 
 
 @app.cell
-def _(mo):
+def _(attention_head, np):
     # --- student: begin ---
 
     def multi_head_attention(
@@ -78,7 +78,7 @@ def _(mo):
 
 
 @app.cell(hide_code=True)
-def _(mo, multi_head_attention, np):
+def _(attention_head, mo, multi_head_attention, np):
     # Oracle using scaffold attention head
     def _oracle_mha(x, heads, W_out, _attn_fn):
         head_outs = [_attn_fn(x, Wq, Wk, Wv) for Wq, Wk, Wv in heads]
@@ -97,7 +97,7 @@ def _(mo, multi_head_attention, np):
         W_out = rng.standard_normal((n_embd, n_embd)) * 0.1
 
         out = multi_head_attention(x, heads, W_out)
-        exp = _oracle_mha(x, heads, W_out, _scaffold_attention_head)
+        exp = _oracle_mha(x, heads, W_out, attention_head)
 
         assert out.shape == (B, T, n_embd), \
             f"shape: expected {(B, T, n_embd)}, got {out.shape}"

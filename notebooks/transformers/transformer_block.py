@@ -34,7 +34,7 @@ def _(mo):
 @app.cell
 def _(np):
     """Working attention implementations — provided as scaffold."""
-    def _scaffold_attention_head(x, Wq, Wk, Wv):
+    def attention_head(x, Wq, Wk, Wv):
         B, T, _ = x.shape
         head_size = Wq.shape[1]
         Q = x @ Wq; K = x @ Wk; V = x @ Wv
@@ -45,21 +45,21 @@ def _(np):
         w = np.exp(scores); w /= w.sum(axis=-1, keepdims=True)
         return w @ V
 
-    def _scaffold_multi_head(x, heads, W_out):
-        outs = [_scaffold_attention_head(x, Wq, Wk, Wv) for Wq, Wk, Wv in heads]
+    def multi_head_attention(x, heads, W_out):
+        outs = [attention_head(x, Wq, Wk, Wv) for Wq, Wk, Wv in heads]
         return np.concatenate(outs, axis=-1) @ W_out
 
-    return _scaffold_attention_head, _scaffold_multi_head
+    return attention_head, multi_head_attention
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mo):
     mo.md("## Task — implement `feed_forward`, `layer_norm`, and `transformer_block`")
     return
 
 
 @app.cell
-def _(mo):
+def _(multi_head_attention, np):
     # --- student: begin ---
 
     def feed_forward(
@@ -116,7 +116,7 @@ def _(mo):
 
 
 @app.cell(hide_code=True)
-def _(feed_forward, layer_norm, mo, np, _scaffold_attention_head):
+def _(attention_head, feed_forward, layer_norm, mo, np, transformer_block):
     # (scaffold attention fns available from scaffold cell via marimo dependency)
 
     def _oracle_ff(x, W1, b1, W2, b2):
@@ -169,7 +169,7 @@ def _(feed_forward, layer_norm, mo, np, _scaffold_attention_head):
 
         # Oracle uses scaffold implementations
         def _oracle_mha(x_, heads_, Wout_):
-            outs = [_scaffold_attention_head(x_, Wq, Wk, Wv)
+            outs = [attention_head(x_, Wq, Wk, Wv)
                     for Wq, Wk, Wv in heads_]
             return np.concatenate(outs, axis=-1) @ Wout_
 

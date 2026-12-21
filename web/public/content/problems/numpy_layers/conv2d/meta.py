@@ -29,7 +29,6 @@ META = {
         "xp[:, i*S : i*S + KH, j*S : j*S + KW] has shape (C_in, KH, KW), and "
         "w * window broadcasts to (C_out, C_in, KH, KW): sum over the last "
         "three axes and you have all C_out outputs for that position at once.",
-        "Add the bias at the end with broadcasting: b[:, None, None].",
     ],
     "statement": """
 Implement `conv2d(x, w, b, stride=1, padding=0)` — the forward pass of a

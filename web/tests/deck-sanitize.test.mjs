@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { sanitizeDeck, youtubeEmbedUrl } from "../src/lib/deck-sanitize.ts";
+import { sanitizeDeck, sanitizeDeckWithReport, youtubeEmbedUrl } from "../src/lib/deck-sanitize.ts";
 
 /* Studio decks are served on the site's own origin, so this sanitizer is what
  * keeps a teacher's slides from acting as the student who opens them. Each
@@ -191,4 +191,67 @@ test("iframe markup inside py-editor code is not mangled, and smuggled iframe in
 </section>`);
   assert.ok(out.includes(`<iframe src="https://www.youtube.com/embed/vJG698U2Mvo">hi</iframe>`), out);
   assert.equal((out.match(/<iframe\b/g) ?? []).length, 1, out); // only inside py-editor code
+});
+
+test("sanitizeDeckWithReport does not flag harmless HTML normalizations as stripped", () => {
+  const cleanCases = [
+    ["<br> and <hr> void tags", `<section><p>score),<br> \\(\\sum\\limits_i \\alpha_{ti} = 1\\)</p><hr></section>`],
+    ["uploaded <img> without self-closing slash", `<section><img src="${ASSET}" alt="slide.png"></section>`],
+    ["inline data image with empty alt", `<section><img src="data:image/png;base64,iVBORw0KGgo=" alt=""></section>`],
+    ["style whitespace, trailing semicolon, and our asset url", `<section><p style="text-align: left; background-image: url(${ASSET});">hi</p></section>`],
+    ["bare & in LaTeX and < in code", `<section>$$a &= b$$<pre><code class="language-python">print(1 < 2)</code></pre></section>`],
+    ["external, relative, and hash links", `<section><a href="https://example.org">ext</a><a class="practice" href="/problems/py_basics/fizz_buzz">task</a><a href="#/1/2">jump</a></section>`],
+    ["single-quoted attrs and uppercase tags", `<SECTION><P CLASS='fragment'>hi</P><BR></SECTION>`],
+    ["bare content wrapped in section", `<h2>Just a heading</h2>`],
+    ["valid YouTube iframe without boilerplate allow/referrerpolicy", `<section><iframe width="960" height="540" src="https://youtube.com/embed/vJG698U2Mvo?rel=0&amp;start=5" title="video" allowfullscreen></iframe></section>`],
+    ["valid YouTube iframe with standard allow and referrerpolicy", `<section><iframe src="https://www.youtube.com/embed/vJG698U2Mvo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" loading="lazy" allowfullscreen></iframe></section>`],
+    ["valid py-editor with env and formatted config", `<section><script type="py-editor" env="shared" config='{"packages": ["numpy", "pandas"], "files": {"${ASSET}": "data.csv"}}'>print(1 < 2)</script></section>`],
+  ];
+  for (const [label, input] of cleanCases) {
+    const res = sanitizeDeckWithReport(input);
+    assert.equal(res.stripped, false, `${label}: unexpectedly flagged as stripped (out: ${res.deck})`);
+    const twice = sanitizeDeckWithReport(res.deck);
+    assert.equal(twice.stripped, false, `${label}: second pass flagged as stripped`);
+    assert.equal(twice.deck, res.deck, `${label}: not idempotent`);
+  }
+});
+
+test("sanitizeDeckWithReport flags actual disallowed markup removals as stripped", () => {
+  const dirtyCases = [
+    ["script tag", `<section><script>alert(1)</script><p>ok</p></section>`],
+    ["module script", `<section><script type="module">alert(1)</script></section>`],
+    ["unclosed script tag", `<section><script>alert(1)</section>`],
+    ["style tag", `<section><style>body{}</style><p>ok</p></section>`],
+    ["form and input", `<section><form><input name="x"></form></section>`],
+    ["svg tag", `<section><svg><rect width="10" height="10"/></svg></section>`],
+    ["unknown tag eaten by parser", `<section><p>token <BOS> here</p></section>`],
+    ["event handler attribute", `<section><p onclick="steal()">hi</p></section>`],
+    ["disallowed reveal data attr", `<section data-background-iframe="https://evil.example"><p>hi</p></section>`],
+    ["foreign data-background-image", `<section data-background-image="https://evil.example/bg.png"><p>hi</p></section>`],
+    ["javascript href", `<section><a href="javascript:steal()">x</a></section>`],
+    ["protocol-relative href", `<section><a href="//evil.example/x">x</a></section>`],
+    ["backslash protocol-relative href", `<section><a href="/\\evil.example/x">x</a></section>`],
+    ["external image", `<section><img src="https://tracker.example/p.gif" alt="t"></section>`],
+    ["image without src", `<section><img alt="missing"></section>`],
+    ["foreign url() in style", `<section><div style="background: url('https://evil.example/t.png')">a</div></section>`],
+    ["foreign url() in link style", `<section><a href="/x" style="background:url(https://evil.example/a)">c</a></section>`],
+    ["non-YouTube iframe", `<section><iframe src="https://evil.example/embed/vJG698U2Mvo"></iframe></section>`],
+    ["YouTube iframe with disallowed query param", `<section><iframe src="https://www.youtube.com/embed/vJG698U2Mvo?enablejsapi=1"></iframe></section>`],
+    ["YouTube iframe with hostile allow", `<section><iframe src="https://www.youtube.com/embed/vJG698U2Mvo" allow="camera *"></iframe></section>`],
+    ["YouTube iframe with hostile referrerpolicy", `<section><iframe src="https://www.youtube.com/embed/vJG698U2Mvo" referrerpolicy="unsafe-url"></iframe></section>`],
+    ["YouTube iframe with srcdoc", `<section><iframe src="https://www.youtube.com/embed/vJG698U2Mvo" srcdoc="<script>1</script>"></iframe></section>`],
+    ["YouTube iframe with fallback body", `<section><iframe src="https://www.youtube.com/embed/vJG698U2Mvo">fallback</iframe></section>`],
+    ["YouTube iframe with bad width", `<section><iframe src="https://www.youtube.com/embed/vJG698U2Mvo" width="calc(100%)"></iframe></section>`],
+    ["py-editor with setup attr", `<section><script type="py-editor" setup>print(1)</script></section>`],
+    ["py-editor with disallowed package", `<section><script type="py-editor" config='{"packages":["numpy","requests"]}'>print(1)</script></section>`],
+    ["py-editor with toml config", `<section><script type="py-editor" config="/classes/a/pyscript.toml">print(1)</script></section>`],
+    ["py-editor with duplicate env config", `<section><script type="py-editor" env="a" config='{"packages":["numpy"]}'>x=1</script><script type="py-editor" env="a" config='{"packages":["pandas"]}'>y=2</script></section>`],
+    ["py-editor smuggled in attribute", `<section><img src="${ASSET}" alt='<script type="py-editor">x</script>'></section>`],
+  ];
+  for (const [label, input] of dirtyCases) {
+    const res = sanitizeDeckWithReport(input);
+    assert.equal(res.stripped, true, `${label}: expected stripped=true (out: ${res.deck})`);
+    const twice = sanitizeDeckWithReport(res.deck);
+    assert.equal(twice.stripped, false, `${label}: second pass should be clean (out: ${twice.deck})`);
+  }
 });

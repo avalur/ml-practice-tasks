@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { crossSite, jsonBody } from "@/lib/http";
-import { sanitizeDeck } from "@/lib/deck-sanitize";
+import { sanitizeDeckWithReport } from "@/lib/deck-sanitize";
 import { STUDIO_LIMITS, editableClass, validateLessonItems } from "@/lib/studio";
 
 type Ctx = { params: Promise<{ slug: string; lesson: string }> };
@@ -10,10 +10,11 @@ type Ctx = { params: Promise<{ slug: string; lesson: string }> };
 /* PATCH { title?, date?, deck?, practice?, homework? } — save part of a lesson.
  *
  * The deck is sanitized here, and the sanitized text is what is stored and what
- * comes back, together with `stripped: true` when that changed anything — the
- * editor then shows the teacher what the site will actually render rather than
- * silently dropping their <script>. Items are validated against the catalogue
- * and stored unexpanded, so a `py_*` homework picks up tasks added later. */
+ * comes back, together with `stripped: true` when disallowed markup was removed
+ * — the editor then shows the teacher what the site will actually render rather
+ * than silently dropping their <script>. Items are validated against the
+ * catalogue and stored unexpanded, so a `py_*` homework picks up tasks added
+ * later. */
 export async function PATCH(req: Request, { params }: Ctx) {
   if (crossSite(req)) return NextResponse.json({ error: "bad origin" }, { status: 403 });
   const { slug, lesson } = await params;
@@ -45,14 +46,15 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   if (body.deck !== undefined) {
     if (typeof body.deck !== "string") return NextResponse.json({ error: "deck must be text" }, { status: 400 });
-    deck = sanitizeDeck(body.deck);
+    const res = sanitizeDeckWithReport(body.deck);
+    deck = res.deck;
     if (Buffer.byteLength(deck) > STUDIO_LIMITS.deckBytes) {
       return NextResponse.json(
         { error: `The slides are too large (${Math.round(Buffer.byteLength(deck) / 1000)} kB; limit ${STUDIO_LIMITS.deckBytes / 1000} kB). Inline images count — upload them instead.` },
         { status: 413 },
       );
     }
-    stripped = deck.replace(/\s+/g, "") !== body.deck.replace(/\s+/g, "");
+    stripped = res.stripped;
     data.deck = deck;
   }
   if (body.practice !== undefined || body.homework !== undefined) {

@@ -3,6 +3,7 @@
     "agents_eval",
     "agents_retrieval",
     "agents_training",
+    "nlp_tokenization",
     "numpy_basics",
     "numpy_combine",
     "numpy_indexing",
@@ -2762,6 +2763,37 @@
       ],
       "next": [],
       "contentHash": "8723fd6814a46ede709ecb22d57d5e12b8ea67a09bfc5c62efa0fdceec459a92"
+    },
+    {
+      "id": "nlp_tokenization/bpe_tokenizer",
+      "topic": "nlp_tokenization",
+      "slug": "bpe_tokenizer",
+      "title": "Byte Pair Encoding (BPE) Tokenizer",
+      "difficulty": "medium",
+      "entry": "BPETokenizer",
+      "banned": {
+        "modules": [
+          "tiktoken",
+          "sentencepiece",
+          "tokenizers",
+          "transformers",
+          "minbpe",
+          "regex"
+        ]
+      },
+      "statementMd": "Build a byte-level **Byte Pair Encoding (BPE)** tokenizer — the subword\ncompression algorithm behind GPT-2, GPT-4, and modern LLMs.\n\nRaw Unicode strings have over 150,000 code points, while raw UTF-8 bytes make\nsequences too long. Byte-level BPE starts with the 256 single-byte tokens\n`0..255` (`bytes([i])`) and iteratively merges the most frequent adjacent pair\nof tokens into a brand-new token ID `256, 257, …` until the target `vocab_size`\nis reached.\n\nImplement `BPETokenizer` with two public attributes (`self.merges` and\n`self.vocab`, already initialized to `{}` and `{i: bytes([i]) for i in range(256)}`)\nand three methods:\n\n- `train(text, vocab_size)` — raise `ValueError` if `vocab_size < 256`;\n  reset `self.merges` and `self.vocab` to the base 256-byte state; encode `text`\n  to UTF-8 bytes (`list(text.encode(\"utf-8\"))`); and perform up to\n  `vocab_size - 256` merge rounds (`new_id = 256, 257, …`):\n  1. Count every adjacent pair `(ids[i], ids[i + 1])` for `0 <= i < len(ids) - 1`.\n     If fewer than 2 tokens remain (no adjacent pairs), stop early.\n  2. Pick the most frequent pair. Break ties by choosing the **lexicographically\n     smallest** pair `(a, b)` (smallest `a`, then smallest `b`).\n  3. Replace occurrences of that pair with `new_id` in a single **left-to-right**\n     non-overlapping pass (so `[1, 1, 1]` with `(1, 1) -> 256` becomes `[256, 1]`).\n  4. Store `self.merges[pair] = new_id` and\n     `self.vocab[new_id] = self.vocab[pair[0]] + self.vocab[pair[1]]`.\n\n- `encode(text)` — turn `text` into a list of token IDs. Start from\n  `list(text.encode(\"utf-8\"))` and repeatedly merge the adjacent pair currently\n  present in the sequence that has the **lowest merged token ID** in\n  `self.merges` (the earliest merge learned during `train`), using the same\n  left-to-right non-overlapping pass, until no adjacent pair appears in\n  `self.merges`.\n\n- `decode(ids)` — concatenate `self.vocab[i]` for every `i` in `ids` and decode\n  the resulting bytes as UTF-8 with `errors=\"replace\"` (invalid byte sequences\n  turn into the replacement character `\\ufffd`, never raising `UnicodeDecodeError`).",
+      "bundlePath": "/content/problems/nlp_tokenization/bpe_tokenizer",
+      "pyDeps": [],
+      "webRunnable": true,
+      "hidden": false,
+      "hints": [
+        "Write two small helpers first: one that counts every adjacent pair (ids[i], ids[i + 1]) in a token list, and one that scans left to right replacing each non-overlapping occurrence of pair with new_id (advancing by 2 on a match, 1 otherwise).",
+        "In train(), pick the next pair with min(counts, key=lambda p: (-counts[p], p)) so ties break toward the lexicographically smallest pair (a, b), and update self.vocab[new_id] = self.vocab[p[0]] + self.vocab[p[1]].",
+        "In encode(), start from list(text.encode('utf-8')) and loop while at least 2 tokens remain: find the adjacent pair in the current list with the smallest rank self.merges.get(pair, float('inf')); stop once no present pair is in self.merges."
+      ],
+      "prereqs": [],
+      "next": [],
+      "contentHash": "584da1283ae18eba351fc30029b9bce7e7a232ce8a8216010fcc4dd683a91afe"
     }
   ]
 }

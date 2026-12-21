@@ -15,9 +15,9 @@ at https://avalur.github.io/mlcourse. Author/owner: Alexander Avdiushenko
 (`avalur`). He chats in Russian but **all repo artifacts are in English**, and
 he likes to brainstorm design tradeoffs before I build.
 
-There are now **four task families** (the sidebar groups by the `topic` prefix
+There are now **five task families** (the sidebar groups by the `topic` prefix
 before `_`, in the order `_FAMILY_ORDER` in `content_pipeline.py` lists —
-`py`, `numpy`, `pandas`, `agents`; a family missing from it sorts after the
+`py`, `numpy`, `pandas`, `agents`, `nlp`; a family missing from it sorts after the
 listed ones):
 - **`numpy_*`** — the original ML/numpy track.
 - **`py_*`** — Python fundamentals (binary search, comprehensions, decorators,
@@ -44,6 +44,8 @@ listed ones):
   slide with `<a class="practice">`, which `export_decks.py` validates — so a
   renamed slug fails the class build too, and a task with no slide yet is a
   lesson that has no break in it.
+- **`nlp_*`** — NLP and LLM fundamentals implemented by hand (starting with
+  `nlp_tokenization/bpe_tokenizer`, pure Python with `py_deps: []`).
 
 ## Architecture (don't break these invariants)
 

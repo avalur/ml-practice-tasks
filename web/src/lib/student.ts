@@ -245,4 +245,5 @@ export const FAMILY_LABEL: Record<string, string> = {
   numpy: "NumPy",
   pandas: "pandas",
   agents: "AI agents",
+  nlp: "NLP",
 };

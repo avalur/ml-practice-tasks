@@ -11,6 +11,7 @@ const FAMILY_LABEL: Record<string, string> = {
   numpy: "NumPy & ML mechanics",
   pandas: "pandas",
   agents: "AI agents",
+  nlp: "NLP & Tokenization",
 };
 
 export default async function HomePage() {

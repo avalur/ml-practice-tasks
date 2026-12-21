@@ -8,7 +8,7 @@ import sanitizeHtml from "sanitize-html";
  * text, lists, tables, code, images from our own asset route, links — and
  * nothing that executes, embeds, or collects input:
  *   - no <script>, <style>, <iframe>, <object>, <form>, <input>, <svg>, <math>
- *     — with one deliberate exception, PyScript editors (below);
+ *     — with two deliberate exceptions: PyScript editors and YouTube embeds (below);
  *   - no event-handler attributes, and only the reveal data-* attributes that
  *     cannot load anything (data-background-iframe/-video are out);
  *   - images only from /api/studio/assets/<id> or an inline data: image;
@@ -108,6 +108,78 @@ function pyEditor(attrs: string, code: string, configured: Set<string>): string 
   return `<script type="py-editor"${env ? ` env="${env}"` : ""}${config ? ` config='${config}'` : ""}>${safe}</script>`;
 }
 
+/* YouTube embeds: <iframe src="https://www.youtube[-nocookie].com/embed/<id>">.
+ *
+ * Cross-origin iframes cannot touch our DOM or cookies. Still, only YouTube's
+ * player path (/embed/<11-char id>) is allowed, query parameters are rebuilt
+ * from an allowlist (no enablejsapi/origin), `allow` is fixed (no camera/mic),
+ * `referrerpolicy` is fixed to `strict-origin-when-cross-origin` (sends only
+ * the site origin — never an unlisted course slug — while avoiding YouTube's
+ * Error 153 under the page's `Referrer-Policy: same-origin`), and any inner
+ * fallback markup is stripped. */
+const YOUTUBE_HOSTS = new Map<string, string>([
+  ["www.youtube.com", "https://www.youtube.com"],
+  ["youtube.com", "https://www.youtube.com"],
+  ["www.youtube-nocookie.com", "https://www.youtube-nocookie.com"],
+  ["youtube-nocookie.com", "https://www.youtube-nocookie.com"],
+]);
+const YOUTUBE_EMBED_PATH = /^\/embed\/([A-Za-z0-9_-]{11})$/;
+const YOUTUBE_PARAMS: Record<string, RegExp> = {
+  start: /^\d{1,6}$/,
+  end: /^\d{1,6}$/,
+  rel: /^[01]$/,
+  cc_load_policy: /^[01]$/,
+  cc_lang_pref: /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,4})?$/,
+  hl: /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,4})?$/,
+  controls: /^[01]$/,
+};
+const YOUTUBE_ALLOW =
+  "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+const IFRAME_DIM = /^\d{1,4}%?$/;
+
+/** Canonical YouTube embed URL if allowed, or null. */
+export function youtubeEmbedUrl(raw: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:") return null;
+  if (u.username || u.password || u.port) return null;
+  const origin = YOUTUBE_HOSTS.get(u.hostname.toLowerCase());
+  if (!origin) return null;
+  const m = YOUTUBE_EMBED_PATH.exec(u.pathname);
+  if (!m) return null;
+  const params = new URLSearchParams();
+  for (const [k, rule] of Object.entries(YOUTUBE_PARAMS)) {
+    const v = u.searchParams.get(k);
+    if (v !== null && rule.test(v)) params.set(k, v);
+  }
+  const q = params.toString();
+  return `${origin}/embed/${m[1]}${q ? `?${q}` : ""}`;
+}
+
+/** An allowed YouTube <iframe> must never keep fallback text or nested tags. */
+function stripIframeBodies(html: string): string {
+  const re = /<iframe\b[^>]*>|<\/iframe>/gi;
+  let out = "";
+  let last = 0;
+  let depth = 0;
+  for (const m of html.matchAll(re)) {
+    const i = m.index!;
+    const tag = m[0];
+    if (tag[1] !== "/") {
+      if (depth === 0) out += html.slice(last, i) + tag + "</iframe>";
+      depth++;
+    } else if (depth > 0) {
+      depth--;
+      if (depth === 0) last = i + tag.length;
+    }
+  }
+  return depth === 0 ? out + html.slice(last) : out;
+}
+
 function cleanStyle(style: string): string {
   return style
     .replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, (m, _q, url: string) =>
@@ -130,7 +202,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
     "ul", "ol", "li", "dl", "dt", "dd",
     "strong", "em", "b", "i", "u", "s", "del", "ins", "mark", "small", "sup", "sub",
     "code", "pre", "kbd", "samp", "blockquote", "q", "cite",
-    "a", "img", "figure", "figcaption",
+    "a", "img", "iframe", "figure", "figcaption",
     "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "colgroup", "col",
     "details", "summary",
   ],
@@ -138,20 +210,21 @@ const OPTIONS: sanitizeHtml.IOptions = {
     "*": ["class", "style", "title", "lang", "dir", ...REVEAL_DATA],
     a: ["href", "target", "rel"],
     img: ["src", "alt", "width", "height"],
+    iframe: ["src", "title", "width", "height", "allow", "allowfullscreen", "referrerpolicy", "loading"],
     td: ["colspan", "rowspan", "align"],
     th: ["colspan", "rowspan", "align", "scope"],
     ol: ["start", "type"],
     col: ["span"],
   },
   // Schemes are checked in transformTags (hrefs) and by the src regexes
-  // (images); sanitize-html's own scheme check is kept as a second net.
+  // (images, YouTube embeds); sanitize-html's own scheme check is kept as a second net.
   allowedSchemes: ["http", "https", "mailto", "data"],
-  allowedSchemesByTag: { img: ["data"], a: ["http", "https", "mailto"] },
+  allowedSchemesByTag: { img: ["data"], a: ["http", "https", "mailto"], iframe: ["https"] },
   allowProtocolRelative: false,
   disallowedTagsMode: "discard",
   // Discarded tags drop their text too for these, rather than leaving their
   // script or CSS source on the slide as visible text.
-  nonTextTags: ["script", "style", "textarea", "option", "noscript", "iframe", "object", "svg", "math"],
+  nonTextTags: ["script", "style", "textarea", "option", "noscript", "object", "svg", "math"],
   transformTags: {
     a: (tagName, attribs) => {
       const href = attribs.href ?? "";
@@ -173,8 +246,28 @@ const OPTIONS: sanitizeHtml.IOptions = {
       const next: sanitizeHtml.Attributes = ok ? { ...attribs, src } : { alt: attribs.alt ?? "" };
       return { tagName, attribs: next };
     },
+    iframe: (tagName, attribs) => {
+      const src = youtubeEmbedUrl(attribs.src ?? "");
+      if (!src) return { tagName, attribs: {} };
+      const next: sanitizeHtml.Attributes = { src };
+      const title = (attribs.title ?? "").trim();
+      if (title) next.title = title;
+      const width = (attribs.width ?? "").trim();
+      if (IFRAME_DIM.test(width)) next.width = width;
+      const height = (attribs.height ?? "").trim();
+      if (IFRAME_DIM.test(height)) next.height = height;
+      const cls = (attribs.class ?? "").trim();
+      if (cls) next.class = cls;
+      const style = attribs.style ? cleanStyle(attribs.style).trim() : "";
+      if (style) next.style = style;
+      next.allow = YOUTUBE_ALLOW;
+      next.referrerpolicy = "strict-origin-when-cross-origin";
+      next.allowfullscreen = "";
+      if (attribs.loading === "lazy") next.loading = "lazy";
+      return { tagName, attribs: next };
+    },
   },
-  exclusiveFilter: (frame) => frame.tag === "img" && !frame.attribs.src,
+  exclusiveFilter: (frame) => (frame.tag === "img" || frame.tag === "iframe") && !frame.attribs.src,
 };
 
 /** Sanitize a studio deck. Always returns a deck with at least one slide. */
@@ -206,6 +299,7 @@ export function sanitizeDeck(html: string): string {
     `<${tag}${pre} style="${cleanStyle(style)}"`,
   );
   out = out.replace(/\srel=""/g, "");
+  out = stripIframeBodies(out);
   out = out.replace(new RegExp(`<pre class="${marker}-(\\d+)"></pre>`, "g"), (_m, i: string) => editors[Number(i)] ?? "");
   if (!/<section\b/i.test(out)) out = `<section>\n${out.trim()}\n</section>`;
   return out.trim() + "\n";

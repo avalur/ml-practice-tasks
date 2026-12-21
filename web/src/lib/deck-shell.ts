@@ -6,7 +6,8 @@
  *   - the only inline script carries a nonce, and the CSP below allows no other;
  *   - PyScript is loaded only when the deck has a py-editor (the sanitizer
  *     lets those through and nothing else), and only then does the CSP open
- *     up to its CDNs and to WebAssembly; no devreload.js;
+ *     up to its CDNs and to WebAssembly; YouTube frames open `frame-src` to
+ *     YouTube only when the deck carries one; no devreload.js;
  *   - the body's onload="totalWrapper()" is called from the nonced script,
  *     since an inline handler attribute is exactly what the CSP forbids. */
 
@@ -16,6 +17,10 @@ const PYSCRIPT = "https://pyscript.net/releases/2024.11.1";
 
 export function hasPython(deck: string): boolean {
   return /<script type="py-editor"/.test(deck);
+}
+
+export function hasYouTube(deck: string): boolean {
+  return /<iframe\b[^>]*\bsrc="https:\/\/www\.youtube(?:-nocookie)?\.com\/embed\//.test(deck);
 }
 
 const REVEAL_CONFIG = {
@@ -34,7 +39,12 @@ function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-export function deckCsp(nonce: string, python = false): string {
+export function deckCsp(
+  nonce: string,
+  opts: boolean | { python?: boolean; youtube?: boolean } = false,
+): string {
+  const python = typeof opts === "boolean" ? opts : Boolean(opts.python);
+  const youtube = typeof opts === "boolean" ? false : Boolean(opts.youtube);
   // PyScript's core and editor come from pyscript.net, Pyodide and its
   // packages from jsDelivr, and running WebAssembly needs 'wasm-unsafe-eval'.
   // The editor's worker is bootstrapped from a blob: URL it fetches and runs,
@@ -44,6 +54,9 @@ export function deckCsp(nonce: string, python = false): string {
   // teacher's Python reaches JavaScript through its `js` module anyway, and
   // without a script to start it markup still cannot evaluate anything.
   const py = python ? " https://pyscript.net https://cdn.jsdelivr.net" : "";
+  const frames = youtube
+    ? "'self' https://www.youtube.com https://www.youtube-nocookie.com"
+    : "'self'";
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'${python ? `${py} blob: 'unsafe-eval' 'wasm-unsafe-eval'` : ""}`,
@@ -52,8 +65,9 @@ export function deckCsp(nonce: string, python = false): string {
     `font-src 'self' data: https://fonts.gstatic.com${py}`,
     "img-src 'self' data: blob:",
     `connect-src 'self'${python ? `${py} blob:` : ""}`,
-    // annotate.js hands the PDF to /classes/blob-bridge in a hidden iframe.
-    "frame-src 'self'",
+    // annotate.js hands the PDF to /classes/blob-bridge in a hidden iframe;
+    // YouTube embeds open frame-src only when the sanitized deck carries one.
+    `frame-src ${frames}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",

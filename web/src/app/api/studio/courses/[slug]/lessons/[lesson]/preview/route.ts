@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { crossSite } from "@/lib/http";
 import { sanitizeDeck } from "@/lib/deck-sanitize";
-import { deckCsp, hasPython, renderDeckPage } from "@/lib/deck-shell";
+import { deckCsp, hasPython, hasYouTube, renderDeckPage } from "@/lib/deck-shell";
 import { STUDIO_LIMITS, deckHash, editableClass } from "@/lib/studio";
 
 type Ctx = { params: Promise<{ slug: string; lesson: string }> };
@@ -54,7 +54,7 @@ export async function POST(req: Request, { params }: Ctx) {
   return new Response(html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": deckCsp(nonce, hasPython(deck)),
+      "Content-Security-Policy": deckCsp(nonce, { python: hasPython(deck), youtube: hasYouTube(deck) }),
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "same-origin",
       "Cache-Control": "no-store",

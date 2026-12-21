@@ -591,6 +591,16 @@ always wins a collision.
   `'unsafe-eval'` (polyscript uses `new Function`; a blob worker inherits the
   page's policy) and `'wasm-unsafe-eval'`. A deck without editors keeps the
   strict policy — `studio.spec.ts` checks both, and fails without `unsafe-eval`.
+- **YouTube embeds are the one `<iframe>` exception**: only canonical
+  `https://www.youtube.com/embed/<11-char>` and `www.youtube-nocookie.com`
+  player URLs survive `youtubeEmbedUrl()`, with an allowlist of query params
+  (`start`, `end`, `rel`, captions/controls — no `enablejsapi`/`origin`), fixed
+  `allow`, forced `referrerpolicy="strict-origin-when-cross-origin"` (so
+  YouTube receives only the site origin and never an unlisted course slug, yet
+  avoids Error 153 under the page's `Referrer-Policy: same-origin`), and all
+  inner fallback markup stripped. `hasYouTube()` opens `frame-src` to YouTube
+  only when the sanitized deck carries one; all other decks keep `frame-src
+  'self'`.
 - **The full-screen editor** (`DeckFullscreen.tsx`: AI chat | HTML | live
   slide) renders the *unsaved* text through `POST …/lessons/<l>/preview` — a
   form POST into a hidden iframe, swapped in once reveal is ready, so the preview

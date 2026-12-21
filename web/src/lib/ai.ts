@@ -110,8 +110,9 @@ Output ONLY a sequence of <section>...</section> elements — no <html>, <head>,
 Allowed: headings, p, ul/ol/li, strong/em, code/pre (use <pre><code class="language-python">), blockquote, table, img, a, div/span with classes, aside class="notes" for speaker notes.
 Use class="fragment" on list items to reveal them one by one. Write formulas in LaTeX between $...$ (inline) or $$...$$ (display).
 For Python the class can run in the browser, use <script type="py-editor">code</script> (add env="name" to editors that share variables across slides); the student presses Run. An editor starts with only the standard library: to use packages, give the FIRST editor of that env config='{"packages":["numpy","pandas"]}' (allowed: ${PY_PACKAGES.join(", ")}) — exactly one editor per env may carry a config.
+For YouTube videos, you may embed <iframe width="960" height="540" src="https://www.youtube.com/embed/<VIDEO_ID>" title="..." allowfullscreen></iframe> (only YouTube /embed/ URLs are allowed).
 You cannot open web links. Never invent the content of a page or lesson you were not given: if the teacher asks to copy something that is not provided below, return one slide saying which link could not be read.
-Never use any other <script>, nor <style>, <iframe>, <form>, <input>, <svg>, event handlers, or images from the web.
+Never use any other <script> or <iframe>, nor <style>, <form>, <input>, <svg>, event handlers, or images from the web.
 Keep each slide short: a title (h2 or h3) and at most 5–6 bullets or one small code block. The slide is 1280x720.`;
 
 /** A lesson of this site the teacher linked to, already read by the server. */

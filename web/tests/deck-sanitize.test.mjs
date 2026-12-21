@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { sanitizeDeck } from "../src/lib/deck-sanitize.ts";
+import { sanitizeDeck, youtubeEmbedUrl } from "../src/lib/deck-sanitize.ts";
 
 /* Studio decks are served on the site's own origin, so this sanitizer is what
  * keeps a teacher's slides from acting as the student who opens them. Each
@@ -117,7 +117,78 @@ test("an editor smuggled into an attribute comes back as text, not a tag", () =>
 });
 
 test("sanitizing twice changes nothing (save, then render)", () => {
-  const deck = `<section><script type="py-editor" env="a">print("</script>")\nx = '<!--'</script><p>t</p></section>`;
+  const deck = `<section><script type="py-editor" env="a">print("</script>")\nx = '<!--'</script>
+<iframe width="960" height="540" src="https://www.youtube.com/embed/vJG698U2Mvo?rel=0&start=5" title="video" allowfullscreen></iframe><p>t</p></section>`;
   const once = sanitizeDeck(deck);
   assert.equal(sanitizeDeck(once), once);
+});
+
+/* YouTube embeds are the one iframe a studio deck may carry: only /embed/<id>
+ * on youtube.com or youtube-nocookie.com, safe query params, fixed allow and
+ * referrerpolicy, and never any inner markup. */
+test("youtubeEmbedUrl accepts only canonical YouTube /embed/<11-char> URLs", () => {
+  assert.equal(
+    youtubeEmbedUrl("https://www.youtube.com/embed/vJG698U2Mvo"),
+    "https://www.youtube.com/embed/vJG698U2Mvo",
+  );
+  assert.equal(
+    youtubeEmbedUrl("https://youtube.com/embed/vJG698U2Mvo?start=12&rel=0&si=track&enablejsapi=1&origin=https://evil.example"),
+    "https://www.youtube.com/embed/vJG698U2Mvo?start=12&rel=0",
+  );
+  assert.equal(
+    youtubeEmbedUrl("https://youtube-nocookie.com/embed/5028bTvDwO8?end=90&start=10&cc_load_policy=1&cc_lang_pref=en-US"),
+    "https://www.youtube-nocookie.com/embed/5028bTvDwO8?start=10&end=90&cc_load_policy=1&cc_lang_pref=en-US",
+  );
+  for (const bad of [
+    "http://www.youtube.com/embed/vJG698U2Mvo",
+    "https://www.youtube.com/watch?v=vJG698U2Mvo",
+    "https://youtu.be/vJG698U2Mvo",
+    "https://www.youtube.com/embed/short",
+    "https://www.youtube.com/embed/vJG698U2Mvo/extra",
+    "https://www.youtube.com/embed/vJG698U2Mvo/../../redirect",
+    "https://www.youtube.com.evil.example/embed/vJG698U2Mvo",
+    "https://user@www.youtube.com/embed/vJG698U2Mvo",
+    "https://www.youtube.com:8443/embed/vJG698U2Mvo",
+    "javascript:alert(1)",
+  ]) {
+    assert.equal(youtubeEmbedUrl(bad), null, `should reject ${bad}`);
+  }
+});
+
+test("keeps YouTube iframes with safe attributes and strips non-YouTube or hostile ones", () => {
+  const out = sanitizeDeck(`<section>
+<iframe width="960" height="540" src="https://youtube.com/embed/vJG698U2Mvo?rel=0&amp;si=abc&amp;enablejsapi=1"
+  title="Basketball passes" allow="camera *; microphone *; geolocation *" referrerpolicy="unsafe-url"
+  srcdoc="<script>alert(1)</script>" sandbox="allow-top-navigation" onload="steal()"
+  style="border:0; background: url('https://evil.example/t.png')">fallback <b>bold</b><script>alert(2)</script></iframe>
+<iframe src="https://www.youtube.com/embed/vJG698U2Mvo"><iframe src="https://www.youtube.com/embed/5028bTvDwO8"></iframe></iframe>
+<iframe src="https://www.youtube.com/embed/vJG698U2Mvo"><p title="</iframe><img src=x onerror=alert(3)>"></p></iframe>
+<iframe src="https://evil.example/embed/vJG698U2Mvo">evil fallback</iframe>
+<iframe src="https://www.youtube.com/watch?v=vJG698U2Mvo">watch</iframe>
+<iframe srcdoc="<script>alert(4)</script>"></iframe>
+</section>`);
+  assert.equal((out.match(/<iframe\b/g) ?? []).length, 3, out);
+  assert.ok(out.includes('src="https://www.youtube.com/embed/vJG698U2Mvo?rel=0"'), out);
+  assert.ok(out.includes('width="960"'), out);
+  assert.ok(out.includes('height="540"'), out);
+  assert.ok(out.includes('title="Basketball passes"'), out);
+  assert.ok(out.includes('referrerpolicy="strict-origin-when-cross-origin"'), out);
+  assert.ok(out.includes("allowfullscreen"), out);
+  for (const bad of [
+    "si=abc", "enablejsapi", "camera", "microphone", "geolocation", "unsafe-url",
+    "srcdoc", "sandbox", "onload", "evil.example", "fallback", "bold", "alert",
+    "onerror", "5028bTvDwO8", "watch",
+  ]) {
+    assert.ok(!out.includes(bad), `${bad} survived: ${out}`);
+  }
+  assert.equal(sanitizeDeck(out), out, "sanitizing twice changes nothing");
+});
+
+test("iframe markup inside py-editor code is not mangled, and smuggled iframe in attributes stays text", () => {
+  const out = sanitizeDeck(`<section>
+<script type="py-editor">html = '<iframe src="https://www.youtube.com/embed/vJG698U2Mvo">hi</iframe>'\nprint(html)</script>
+<img src="${ASSET}" alt='<iframe src="https://www.youtube.com/embed/vJG698U2Mvo"></iframe>'>
+</section>`);
+  assert.ok(out.includes(`<iframe src="https://www.youtube.com/embed/vJG698U2Mvo">hi</iframe>`), out);
+  assert.equal((out.match(/<iframe\b/g) ?? []).length, 1, out); // only inside py-editor code
 });

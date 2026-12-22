@@ -174,6 +174,11 @@ def expand_item(item: dict, problems: set[str], notebooks: set[str],
             "id": aid,
             "title": title.strip(),
         }
+        if "description" in item:
+            desc = item["description"]
+            if not isinstance(desc, str) or not desc.strip():
+                return None, [f"{where}: assignment {aid!r} description must be a non-empty string"]
+            res["description"] = desc.strip()
         if "templateHref" in item:
             href = item["templateHref"]
             if not isinstance(href, str) or not href.startswith(("https://", "http://", "/")):

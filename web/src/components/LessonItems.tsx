@@ -73,6 +73,9 @@ function AssignmentCard({
 }) {
   const isCompleted = done(assignment) || submission !== null;
   const isGraded = submission?.status === "graded" && submission.grade !== null;
+  const renderedDescription = assignment.description
+    ? renderFeedbackMarkdown(assignment.description)
+    : null;
   const renderedFeedback = submission?.feedback
     ? renderFeedbackMarkdown(submission.feedback)
     : null;
@@ -123,6 +126,14 @@ function AssignmentCard({
       </div>
 
       <div className="notebook-card-body">
+        {renderedDescription && (
+          <div
+            className="assignment-description"
+            data-testid="assignment-description"
+            dangerouslySetInnerHTML={{ __html: renderedDescription }}
+          />
+        )}
+
         {assignment.templateHref && (
           <p className="notebook-card-template">
             <a

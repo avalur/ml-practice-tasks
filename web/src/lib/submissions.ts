@@ -50,6 +50,7 @@ export type AssignmentInfo = {
   type: "assignment";
   id: string;
   title: string;
+  description?: string;
   templateHref?: string;
   maxScore?: number;
   accept?: SubmissionFormat[];

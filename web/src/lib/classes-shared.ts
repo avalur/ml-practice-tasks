@@ -89,6 +89,8 @@ export type AssignmentRef = {
   type: "assignment";
   id: string;
   title: string;
+  /** Optional Markdown description (requirements, grading rubric). */
+  description?: string;
   templateHref?: string;
   maxScore?: number;
   /** What may be handed in; absent means `["ipynb"]` (see `acceptedFormats`). */

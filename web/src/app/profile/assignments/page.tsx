@@ -202,6 +202,14 @@ function AssignmentCard({
       </div>
 
       <div className="notebook-card-body">
+        {a.assignment.description && (
+          <div
+            className="assignment-description"
+            data-testid="assignment-description"
+            dangerouslySetInnerHTML={{ __html: renderFeedbackMarkdown(a.assignment.description) }}
+          />
+        )}
+
         {a.assignment.templateHref && (
           <p className="notebook-card-template">
             <a

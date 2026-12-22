@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useId, useRef } from "react";
+import { useEffect, useMemo, useState, useId, useRef } from "react";
 import {
   acceptedFormats,
   fileFormat,
@@ -42,6 +42,7 @@ export type StudentModalInfo = {
 export type AssignmentModalInfo = {
   id: string;
   title: string;
+  description?: string;
   maxScore?: number;
   accept?: SubmissionFormat[];
   gradeOnly?: boolean;
@@ -195,6 +196,11 @@ export function SubmissionReviewModal({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, saving, onClose]);
+
+  const renderedDescription = useMemo(
+    () => (assignment?.description ? renderFeedbackMarkdown(assignment.description) : null),
+    [assignment?.description],
+  );
 
   if (!isOpen || !student || !assignment) return null;
 
@@ -376,6 +382,17 @@ export function SubmissionReviewModal({
               </div>
             )}
           </div>
+
+          {/* Assignment description / grading rubric */}
+          {renderedDescription && (
+            <details className="sub-modal-description" open data-testid="modal-assignment-description">
+              <summary>Assignment description</summary>
+              <div
+                className="assignment-description"
+                dangerouslySetInnerHTML={{ __html: renderedDescription }}
+              />
+            </details>
+          )}
 
           {/* Submission not present view */}
           {!submission ? (

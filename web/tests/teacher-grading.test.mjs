@@ -496,3 +496,34 @@ test("gradeOnly helpers and computeAssignmentCellState behave cleanly for Midter
   assert.equal(graded.cellClass, "hw-full");
 });
 
+test("assignment description renders rubric markdown safely and survives findAssignmentInLesson", () => {
+  const description =
+    "Upload your slides as PDF.\n\n**Grading rubric (1–10 each):**\n\n1. **Presentation** — clarity\n2. **Completeness** — depth\n3. **Architecture** — justification <script>alert(1)</script>";
+  const lesson = {
+    practice: [],
+    homework: {
+      due: "2027-01-19T23:59",
+      items: [
+        {
+          type: "assignment",
+          id: "final-project",
+          title: "Final Project: Defense Presentation",
+          description,
+          maxScore: 100,
+          accept: ["pdf"],
+        },
+      ],
+    },
+  };
+
+  const found = findAssignmentInLesson(lesson, "final-project");
+  assert.ok(found);
+  assert.equal(found.description, description);
+
+  const html = renderFeedbackMarkdown(found.description);
+  assert.ok(html.includes("<ol>"));
+  assert.equal((html.match(/<li>/g) ?? []).length, 3);
+  assert.ok(html.includes("<strong>Presentation</strong>"));
+  assert.ok(!html.includes("<script>"));
+});
+

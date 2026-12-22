@@ -75,6 +75,18 @@ export function expandItem(
     }
     if (!item.title?.trim()) return { item: null, error: `assignment ${item.id} needs a title` };
     const out: Item = { type: "assignment", id: item.id, title: item.title.trim() };
+    if (item.description !== undefined) {
+      if (typeof item.description !== "string" || !item.description.trim()) {
+        return { item: null, error: `assignment ${item.id}: description must be a non-empty string` };
+      }
+      if (item.description.trim().length > STUDIO_LIMITS.description) {
+        return {
+          item: null,
+          error: `assignment ${item.id}: description is at most ${STUDIO_LIMITS.description} characters`,
+        };
+      }
+      out.description = item.description.trim();
+    }
     if (item.templateHref !== undefined) {
       if (!absoluteHref(item.templateHref)) return { item: null, error: `assignment ${item.id}: bad template link` };
       out.templateHref = item.templateHref;

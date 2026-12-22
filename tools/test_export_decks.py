@@ -369,3 +369,34 @@ def test_expand_assignment_grade_only() -> None:
     assert resolved_conflict is None
     assert any("cannot set both gradeOnly and accept" in e for e in errors_conflict)
 
+
+def test_expand_assignment_description() -> None:
+    item = {
+        "type": "assignment",
+        "id": "final-project",
+        "title": "Final Project",
+        "description": "  Upload slides.\n\n1. Criterion A (1–10)  ",
+        "maxScore": 100,
+        "accept": ["pdf"],
+    }
+    resolved, errors = expand_item(item, set(), set(), "test")
+    assert errors == []
+    assert resolved == {
+        "type": "assignment",
+        "id": "final-project",
+        "title": "Final Project",
+        "description": "Upload slides.\n\n1. Criterion A (1–10)",
+        "maxScore": 100,
+        "accept": ["pdf"],
+    }
+
+    for invalid in ["", "   ", None, 42, ["a"]]:
+        bad, errs = expand_item(
+            {"type": "assignment", "id": "final-project", "title": "Final", "description": invalid},
+            set(),
+            set(),
+            "test",
+        )
+        assert bad is None
+        assert any("description must be a non-empty string" in e for e in errs)
+

@@ -154,8 +154,8 @@ Another content family, for lecturing from the reveal.js decks in
     A practice entry is a `problem`, `notebook`, `assignment`, or a **`link`** —
     `{type, title, href}` for work that lives off-site (a Colab notebook, a
     dataset). An assignment is trackable work declared with a unique lowercase
-    slug `id`, a `title`, and optional `templateHref` / positive integer
-    `maxScore` / `accept`; it may appear in practice or homework. `accept` is
+    slug `id`, a `title`, and optional `description` (Markdown) / `templateHref` /
+    positive integer `maxScore` / `accept`; it may appear in practice or homework. `accept` is
     what may be handed in, a list from the closed set `["ipynb", "pdf"]`
     (absent = a notebook): the case-study / debate homework takes
     `["pdf"]` — slides — and is graded in the same modal. The set is closed on

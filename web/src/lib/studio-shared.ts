@@ -25,6 +25,7 @@ export type StudioItemInput =
       type: "assignment";
       id: string;
       title: string;
+      description?: string;
       templateHref?: string;
       maxScore?: number;
       accept?: ("ipynb" | "pdf")[];

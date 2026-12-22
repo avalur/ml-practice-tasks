@@ -257,16 +257,28 @@
         {
           "date": "2027-01-12",
           "title": "Project defenses",
-          "kind": "event",
-          "tentative": true
+          "kind": "event"
         },
         {
           "date": "2027-01-19",
           "title": "Project defenses",
-          "kind": "event",
-          "tentative": true
+          "kind": "event"
         }
-      ]
+      ],
+      "homework": {
+        "due": "2027-01-19T23:59",
+        "items": [
+          {
+            "type": "assignment",
+            "id": "final-project",
+            "title": "Final Project: Defense Presentation",
+            "description": "Upload your final project defense slides as a PDF (include a link to your code repository or demo in the slides).\n\n**Grading rubric (three criteria, 1–10 each; final score out of 100 pts):**\n\n1. **Presentation & slide quality (1–10)** — clarity of delivery, structure, and visual polish of the slides.\n2. **Project completeness & technical depth (1–10)** — working end-to-end implementation, engineering rigor, and evaluation results.\n3. **Justification for AI agents & system architecture (1–10)** — whether using AI agents is genuinely justified for the task and how thoughtfully the system architecture is designed.",
+            "templateHref": "/classes/building-ai-agents/final-projects/present.html",
+            "maxScore": 100,
+            "accept": ["pdf"]
+          }
+        ]
+      }
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Byte Pair Encoding (BPE) Tokenizer
 
-**Topic:** `nlp_tokenization` &nbsp;|&nbsp; **Difficulty:** medium
+**Topic:** `nlp_tokenization` &nbsp;|&nbsp; **Difficulty:** hard
 
 Build a byte-level **Byte Pair Encoding (BPE)** tokenizer — the subword
 compression algorithm behind GPT-2, GPT-4, and modern LLMs.

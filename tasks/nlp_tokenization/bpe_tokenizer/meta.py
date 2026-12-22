@@ -1,7 +1,7 @@
 META = {
     "title": "Byte Pair Encoding (BPE) Tokenizer",
     "topic": "nlp_tokenization",
-    "difficulty": "medium",
+    "difficulty": "hard",
     "entry": "BPETokenizer",
     "order": 1,
     "py_deps": [],

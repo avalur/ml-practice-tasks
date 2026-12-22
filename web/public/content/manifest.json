@@ -2769,7 +2769,7 @@
       "topic": "nlp_tokenization",
       "slug": "bpe_tokenizer",
       "title": "Byte Pair Encoding (BPE) Tokenizer",
-      "difficulty": "medium",
+      "difficulty": "hard",
       "entry": "BPETokenizer",
       "banned": {
         "modules": [
@@ -2793,7 +2793,7 @@
       ],
       "prereqs": [],
       "next": [],
-      "contentHash": "584da1283ae18eba351fc30029b9bce7e7a232ce8a8216010fcc4dd683a91afe"
+      "contentHash": "6614aff395720692640ad3b70a898e563bbc82e08a8f94537a4769b0ae140e19"
     }
   ]
 }

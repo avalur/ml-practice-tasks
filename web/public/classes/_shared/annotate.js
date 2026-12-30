@@ -514,7 +514,7 @@
     // one documented way to make the browser finish it after the page is gone.
     if (unloading) opts.keepalive = true;
     fetch(API + "/annotations", opts).then(function (r) {
-      status(r.ok ? "saved" : "save failed (" + r.status + ")");
+      status(r.ok ? "saved" : failed("save failed", r));
     }).catch(function () { status("offline — ink kept in this tab"); });
   }
 
@@ -541,7 +541,7 @@
     if (unloading) opts.keepalive = true;
     boardChain = boardChain.then(function () {
       return fetch(API + "/boards", opts).then(function (r) {
-        if (!r.ok) status("board list not saved (" + r.status + ")");
+        if (!r.ok) status(failed("board list not saved", r));
       }).catch(function () { status("board list not saved — offline"); });
     });
     return boardChain;
@@ -552,12 +552,8 @@
     return fetch(API + "/annotations", { credentials: "include" })
       .then(function (r) {
         if (r.ok) return r.json();
-        // A refusal used to look exactly like a lesson with no ink yet. The
-        // usual cause is a reopened tab whose sign-in has lapsed: say so, since
-        // every stroke drawn from here on will be refused too.
-        status(r.status === 401 || r.status === 403
-          ? "not signed in as this class's teacher — ink will not be saved"
-          : "could not load saved ink (" + r.status + ")");
+        // A refusal must not look like a lesson with no ink yet.
+        status(failed("could not load saved ink", r));
         return {};
       })
       .then(function (data) {
@@ -804,6 +800,15 @@
 
   function status(msg) {
     if (statusEl) statusEl.textContent = msg || "";
+  }
+
+  /** Status for a request the server refused. 401/403 is nearly always a
+   * reopened tab whose sign-in has lapsed, and every later save will be refused
+   * too, so it says what to do. Short: .ink-status cuts off at 260px. */
+  function failed(what, r) {
+    return r.status === 401 || r.status === 403
+      ? "ink won't save — sign in as teacher"
+      : what + " (" + r.status + ")";
   }
 
   // ----------------------------------------------------------------- keys

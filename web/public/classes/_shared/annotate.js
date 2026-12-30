@@ -550,7 +550,16 @@
   function restore() {
     if (!SESSION) return Promise.resolve();
     return fetch(API + "/annotations", { credentials: "include" })
-      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (r) {
+        if (r.ok) return r.json();
+        // A refusal used to look exactly like a lesson with no ink yet. The
+        // usual cause is a reopened tab whose sign-in has lapsed: say so, since
+        // every stroke drawn from here on will be refused too.
+        status(r.status === 401 || r.status === 403
+          ? "not signed in as this class's teacher — ink will not be saved"
+          : "could not load saved ink (" + r.status + ")");
+        return {};
+      })
       .then(function (data) {
         (data.pages || []).forEach(function (row) {
           strokes[row.pageKey] = row.strokes || [];
